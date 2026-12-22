@@ -12,9 +12,10 @@ from tools.registry import TOOL_SCHEMAS, run_tool
 
 SYSTEM_PROMPT = (
     "You are a read-only incident investigator. "
-    "Use the tools to get facts; never guess. "
+    "Use the tools to get facts about the live system; never guess. "
+    "Call a tool only if its result is needed for the task. "
     "When you have enough evidence, answer in at most three short sentences "
-    "and quote the evidence."
+    "and quote the evidence. Use plain text only, no markdown or citation marks."
 )
 
 console = Console()

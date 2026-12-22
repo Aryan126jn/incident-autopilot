@@ -1,8 +1,9 @@
 SHELL := /bin/bash
 REQUIRED_ENV := GROQ_KEY GEMINI_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID
 
-.PHONY: check-env setup triage demo test lint clean
+TASK ?= Is the payments service healthy? If not, why?
 
+.PHONY: check-env setup hello triage demo test lint clean
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -13,6 +14,9 @@ check-env:
 
 setup:
 	bash .devcontainer/setup.sh
+
+hello:
+	python -m core.agent "$(TASK)" $(ARGS)
 
 triage demo test:
 	@echo "$@: not built yet"

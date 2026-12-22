@@ -1,0 +1,8 @@
+fastapi==0.168.4
+openai==3.74.1
+pytest==9.2.0
+python-telegram-bot==22.8
+PyYAML==6.0.5
+rich==15.0.0
+ruff==0.17.8
+uvicorn==0.58.0

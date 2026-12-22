@@ -1,0 +1,23 @@
+# Non-secret settings. API keys live only in environment variables.
+llm:
+  # Tried in order: the first is the primary, the rest are fallbacks.
+  providers:
+    - name: groq
+      base_url: https://api.groq.com/openai/v1
+      api_key_env: GROQ_KEY
+      model: openai/gpt-oss-120b
+    - name: gemini
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+      api_key_env: GEMINI_KEY
+      model: gemini-3.5-flash-lite
+
+  timeout_seconds: 30
+  max_tokens: 1000
+
+  retry:
+    max_attempts: 3
+    base_delay_seconds: 1
+    max_delay_seconds: 20
+
+agent:
+  max_steps: 8

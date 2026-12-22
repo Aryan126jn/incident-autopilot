@@ -39,6 +39,26 @@ def retry_after_seconds(exc: Exception) -> float | None:
     except (KeyError, ValueError):
         return None
 
+# Google's documented placeholder for tool calls that Gemini did not generate.
+PLACEHOLDER_SIGNATURE = {
+    "google": {"thought_signature": "skip_thought_signature_validator"}
+}
+
+
+def prepare_messages(messages: list, thought_signatures: bool) -> list:
+    """Adapt tool calls in the history to what this provider accepts."""
+    prepared = []
+    for message in messages:
+        if message.get("tool_calls"):
+            calls = [dict(call) for call in message["tool_calls"]]
+            for call in calls:
+                if thought_signatures:
+                    call.setdefault("extra_content", PLACEHOLDER_SIGNATURE)
+                else:
+                    call.pop("extra_content", None)
+            message = {**message, "tool_calls": calls}
+        prepared.append(message)
+    return prepared
 
 class LLMClient:
     def __init__(self, config: dict):
@@ -68,7 +88,9 @@ class LLMClient:
         )
         request = {
             "model": provider["model"],
-            "messages": messages,
+            "messages": prepare_messages(
+                messages, provider.get("thought_signatures", False)
+            ),
             "max_tokens": self.config["max_tokens"],
         }
         if tools:

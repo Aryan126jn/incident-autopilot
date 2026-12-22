@@ -10,6 +10,7 @@ llm:
       base_url: https://generativelanguage.googleapis.com/v1beta/openai/
       api_key_env: GEMINI_KEY
       model: gemini-3.5-flash-lite
+      thought_signatures: true  # Gemini 3+ requires one on every tool call
 
   timeout_seconds: 30
   max_tokens: 1000

@@ -3,7 +3,10 @@ REQUIRED_ENV := GROQ_KEY GEMINI_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID
 
 TASK ?= Is the payments service healthy? If not, why?
 
-.PHONY: check-env setup hello triage demo test lint clean
+CLUSTER := autopilot
+K3S_IMAGE := rancher/k3s:v1.37.4-k3s1
+
+.PHONY: check-env setup hello triage demo test lint clean cluster-up cluster-down shop-up shop-down snapshot
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -18,7 +21,46 @@ setup:
 hello:
 	python -m core.agent "$(TASK)" $(ARGS)
 
-triage demo test:
+cluster-up:
+	@if k3d cluster list --no-headers | grep -q "^$(CLUSTER) "; then \
+		echo "Cluster exists, starting it"; \
+		k3d cluster start $(CLUSTER); \
+	else \
+		k3d cluster create $(CLUSTER) \
+			--image $(K3S_IMAGE) \
+			--servers 1 --agents 0 --no-lb \
+			--api-port 127.0.0.1:6550 \
+			--k3s-arg "--disable=traefik@server:0" \
+			--k3s-arg "--disable=servicelb@server:0" \
+			--k3s-arg "--disable=local-storage@server:0" \
+			--wait --timeout 180s; \
+	fi
+	@k3d kubeconfig merge $(CLUSTER) --kubeconfig-merge-default --kubeconfig-switch-context >/dev/null
+	@echo "Waiting for the node to be Ready"
+	@timeout 120 bash -c 'until kubectl get nodes --no-headers 2>/dev/null | grep -qw Ready; do sleep 2; done'
+	@echo "Waiting for metrics (can take a minute or two)"
+	@timeout 180 bash -c 'until kubectl top node 2>/dev/null; do sleep 5; done'
+
+cluster-down:
+	@if k3d cluster list --no-headers | grep -q "^$(CLUSTER) "; then \
+		k3d cluster delete $(CLUSTER); \
+	else \
+		echo "No cluster to delete"; \
+	fi
+
+shop-up:
+	kubectl apply -f k8s/
+	@for d in payments cart auth; do \
+		kubectl -n shop rollout status deployment/$$d --timeout=180s || exit 1; \
+	done
+
+shop-down:
+	kubectl delete namespace shop --ignore-not-found
+
+snapshot:
+	python scripts/snapshot.py
+
+triage demo test:  
 	@echo "$@: not built yet"
 
 lint:

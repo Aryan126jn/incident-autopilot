@@ -1,0 +1,108 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cart-config
+  namespace: shop
+  labels:
+    app.kubernetes.io/name: cart
+    app.kubernetes.io/part-of: shop
+data:
+  UI_MESSAGE: "cart service"
+  LOG_LEVEL: "info"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cart-secret
+  namespace: shop
+  labels:
+    app.kubernetes.io/name: cart
+    app.kubernetes.io/part-of: shop
+type: Opaque
+stringData:
+  API_TOKEN: "dummy-value"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart
+  namespace: shop
+  labels:
+    app.kubernetes.io/name: cart
+    app.kubernetes.io/part-of: shop
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cart
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cart
+        app.kubernetes.io/part-of: shop
+    spec:
+      containers:
+        - name: cart
+          image: docker.io/stefanprodan/podinfo:6.17.0
+          imagePullPolicy: IfNotPresent
+          command: ["./podinfo", "--port=9898", "--stress-memory=50"]
+          ports:
+            - name: http
+              containerPort: 9898
+          env:
+            - name: PODINFO_UI_MESSAGE
+              valueFrom:
+                configMapKeyRef:
+                  name: cart-config
+                  key: UI_MESSAGE
+            - name: PODINFO_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: cart-config
+                  key: LOG_LEVEL
+            - name: API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cart-secret
+                  key: API_TOKEN
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9898
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9898
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart
+  namespace: shop
+  labels:
+    app.kubernetes.io/name: cart
+    app.kubernetes.io/part-of: shop
+spec:
+  selector:
+    app.kubernetes.io/name: cart
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

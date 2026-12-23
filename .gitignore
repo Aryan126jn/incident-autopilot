@@ -228,3 +228,6 @@ __marimo__/
 *.pem
 *.key
 kubeconfig*
+
+# Local cluster state
+.state/

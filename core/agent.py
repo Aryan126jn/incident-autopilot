@@ -2,13 +2,14 @@
 import argparse
 import json
 import logging
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 
 from rich.console import Console
 
 from core.config import load_config
 from core.llm import LLMClient, LLMUnavailableError
-from tools.registry import TOOL_SCHEMAS, run_tool
+from tools.registry import HELLO_TOOLS, run_tool, tool_schemas
 
 SYSTEM_PROMPT = (
     "You are a read-only incident investigator. "
@@ -17,39 +18,70 @@ SYSTEM_PROMPT = (
     "When you have enough evidence, answer in at most three short sentences "
     "and quote the evidence. Use plain text only, no markdown or citation marks."
 )
+TRACE_CHARS = 400
 
 console = Console()
 
 
 @dataclass
+class FinalTool:
+    """A tool that ends the run. check(arguments, seen_tools) -> (answer, problems)."""
+
+    name: str
+    schema: dict
+    check: Callable
+
+
+@dataclass
 class AgentResult:
     status: str
-    answer: str
+    answer: str | dict
     steps: int
     total_tokens: int
     messages: list
+    providers: list = field(default_factory=list)
 
 
 def trace(text: str, style: str) -> None:
     console.print(text, style=style, markup=False, highlight=False)
 
 
-def run_agent(task: str, client: LLMClient, max_steps: int) -> AgentResult:
+def run_agent(
+    task: str,
+    client: LLMClient,
+    max_steps: int,
+    system_prompt: str = SYSTEM_PROMPT,
+    tools: dict = HELLO_TOOLS,
+    final_tool: FinalTool | None = None,
+) -> AgentResult:
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt},
         {"role": "user", "content": task},
     ]
-    tokens = 0
+    offered = tool_schemas(tools)
+    if final_tool:
+        offered.append(final_tool.schema)
+    tokens, providers = 0, []
+    seen_tools, repair_used = set(), False
     trace(f"TASK  {task}", "bold")
 
+    def finish(status: str, step: int, answer: str | dict = "") -> AgentResult:
+        return AgentResult(status, answer, step, tokens, messages, providers)
+
     for step in range(1, max_steps + 1):
-        try:
-            reply = client.chat(messages, TOOL_SCHEMAS)
-        except LLMUnavailableError:
-            return AgentResult(
-                "stopped: LLM unavailable", "", step, tokens, messages
+        if final_tool and step == max_steps - 1:
+            reminder = (
+                f"The step budget is nearly used up. Call {final_tool.name} now "
+                "with the evidence you have."
             )
+            messages.append({"role": "user", "content": reminder})
+        try:
+            reply = client.chat(messages, offered)
+        except LLMUnavailableError:
+            return finish("stopped: LLM unavailable", step)
         tokens += reply.total_tokens
+        if reply.provider not in providers:
+            providers.append(reply.provider)
         trace(
             f"\nSTEP {step}/{max_steps}  {reply.provider}/{reply.model}, "
             f"{reply.total_tokens} tokens",
@@ -57,32 +89,54 @@ def run_agent(task: str, client: LLMClient, max_steps: int) -> AgentResult:
         )
 
         message = reply.message
-        if not message.tool_calls:
+        calls = message.tool_calls or []
+        if not calls and not final_tool:
             answer = message.content or ""
             messages.append({"role": "assistant", "content": answer})
             trace(f"  ANSWER  {answer}", "green")
             status = "completed" if answer else "stopped: empty answer"
-            return AgentResult(status, answer, step, tokens, messages)
+            return finish(status, step, answer)
 
-        messages.append(
-            {
-                "role": "assistant",
-                "content": message.content,
-                "tool_calls": [
-                    call.model_dump(exclude_none=True) for call in message.tool_calls
-                ],
-            }
-        )
-        for call in message.tool_calls:
+        problems = []
+        if calls:
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": message.content,
+                    "tool_calls": [call.model_dump(exclude_none=True) for call in calls],
+                }
+            )
+        else:
+            text = message.content or "(empty)"
+            trace(f"  PLAIN TEXT  {text[:TRACE_CHARS]}", "red")
+            problems = [f"call {final_tool.name}; plain text is not accepted"]
+            messages.append({"role": "assistant", "content": text})
+            messages.append({"role": "user", "content": f"Rejected: {problems[0]}"})
+
+        called = set()
+        for call in calls:
             name, arguments = call.function.name, call.function.arguments
             trace(f"  MODEL ASKS  {name}({arguments})", "yellow")
-            result = run_tool(name, arguments)
-            trace(f"  TOOL RESULT {result}", "magenta")
+            if final_tool and name == final_tool.name:
+                answer, problems = final_tool.check(arguments, seen_tools)
+                if not problems:
+                    return finish("completed", step, answer)
+                result = json.dumps({"error": "rejected", "problems": problems})
+            else:
+                result = run_tool(tools, name, arguments)
+                called.add(name)
+            trace(f"  TOOL RESULT {result[:TRACE_CHARS]}", "magenta")
             messages.append(
                 {"role": "tool", "tool_call_id": call.id, "content": result}
             )
+        seen_tools |= called
 
-    return AgentResult("stopped: step limit", "", max_steps, tokens, messages)
+        if problems:
+            if repair_used:
+                return finish("stopped: invalid output", step)
+            repair_used = True
+
+    return finish("stopped: step limit", max_steps)
 
 
 def main() -> None:

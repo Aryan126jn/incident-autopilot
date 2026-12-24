@@ -6,7 +6,7 @@ TASK ?= Is the payments service healthy? If not, why?
 CLUSTER := autopilot
 K3S_IMAGE := rancher/k3s:v1.37.4-k3s1
 
-.PHONY: check-env setup hello triage demo test lint clean cluster-up cluster-down shop-up shop-down snapshot
+.PHONY: check-env setup hello triage chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -60,7 +60,20 @@ shop-down:
 snapshot:
 	python scripts/snapshot.py
 
-triage demo test:  
+# Optional: make triage SERVICE=cart SYMPTOM="slow responses" PROVIDER=gemini
+triage:
+	@python -m core.triage \
+		$(if $(SERVICE),--service "$(SERVICE)") \
+		$(if $(SYMPTOM),--symptom "$(SYMPTOM)") \
+		$(if $(PROVIDER),--provider "$(PROVIDER)")
+
+chaos:
+	python chaos.py $(ARGS)
+
+undo:
+	python chaos.py --undo
+
+demo test:
 	@echo "$@: not built yet"
 
 lint:

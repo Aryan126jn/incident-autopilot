@@ -13,3 +13,7 @@
 | Validate manifests in CI (kubeconform) | 10 min | Catches YAML mistakes before apply |
 | Undo deletes only the affected service's events | 10 min | Smaller side effects |
 | Add cluster and chaos quickstart to the README | 10 min | Visitors can try the demo |
+| Read-only RBAC role for the triage tools | 20 min | Kubernetes enforces read-only access too |
+| Unit tests for the validator and loop rules | 20 min | The offline checks already exist as a script |
+| Prompt injection test through a pod log | 15 min | Tests ADR 0017 with evidence |
+| Send model reasoning back between steps | 15 min | May reduce repeated calls on Groq |

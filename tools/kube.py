@@ -182,14 +182,28 @@ def list_pods(service: str | None = None) -> dict:
         deployments[item["metadata"]["name"]] = (
             f"{ready}/{item['spec']['replicas']} ready"
         )
+    endpoints = {item["metadata"]["name"]: 0 for item in get_items("services", service)}
+    for item in get_items("endpointslices"):
+        name = item["metadata"].get("labels", {}).get("kubernetes.io/service-name")
+        if name in endpoints:
+            endpoints[name] += sum(
+                1
+                for endpoint in item.get("endpoints") or []
+                if endpoint.get("conditions", {}).get("ready") is not False
+            )
     pods = [summarise_pod(pod) for pod in get_items("pods", service)]
-    return {"deployments": deployments, "pods": pods}
+    return {
+        "deployments": deployments,
+        "service_ready_endpoints": endpoints,
+        "pods": pods,
+    }
 
 
 def get_events(service: str | None = None) -> dict:
     if service:
         check_name(service)
     grouped, old = {}, 0
+    live_pods = {pod["metadata"]["name"] for pod in get_items("pods")}
     cutoff = datetime.now(UTC) - timedelta(minutes=EVENT_MINUTES)
     for event in get_items("events"):
         name = event["involvedObject"].get("name", "")
@@ -222,6 +236,8 @@ def get_events(service: str | None = None) -> dict:
             "last_seen": seen,
             "message": message,
         }
+        if event["involvedObject"].get("kind") == "Pod" and name not in live_pods:
+            grouped[key]["note"] = "this pod no longer exists"
     warnings = sorted(grouped.values(), key=lambda e: e["last_seen"], reverse=True)
     for item in warnings:
         item["last_seen"] = age(item["last_seen"])

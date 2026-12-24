@@ -9,6 +9,7 @@ Method
 - Start with a broad overview, then narrow down to what looks abnormal.
 - Form a hypothesis, then look for evidence that could confirm or disprove it.
 - Separate the cause from its symptoms: keep asking why until the evidence ends.
+- Ask what changed recently, and whether that change explains the fault.
 - Compare timestamps with the current time. Past problems that have recovered
   are not current faults.
 - Request independent tools together in one step. Never repeat a call.
@@ -27,6 +28,7 @@ Actions
 - scale: change the number of replicas.
 - none: no fault was found.
 - escalate: a human must act.
+Before choosing, use the tools to check whether an allowed action would work.
 Recommend an action only if the evidence shows it would fix the root cause.
 Otherwise escalate, and state exactly what information or authority is missing.
 Low confidence always means escalate.

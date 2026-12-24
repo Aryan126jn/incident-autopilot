@@ -8,15 +8,14 @@ MAX_RESULT_CHARS = 3000
 
 SERVICE = {
     "type": "string",
-    "description": "Optional service name. Omit to see all services.",
-}
+    "description": "Service name, or an empty string for all services.",
+    }
 KIND = {"type": "string", "enum": kube.ALLOWED_KINDS}
 NAME = {"type": "string", "description": "Exact resource name."}
 
 
-def make_schema(
-    name: str, description: str, properties: dict, required: tuple = ()
-) -> dict:
+def make_schema(name: str, description: str, properties: dict) -> dict:
+    """Every argument is required: models may send null for optional ones."""
     return {
         "type": "function",
         "function": {
@@ -25,8 +24,7 @@ def make_schema(
             "parameters": {
                 "type": "object",
                 "properties": properties,
-                "required": list(required),
-            },
+                "required": list(properties),            },
         },
     }
 
@@ -44,8 +42,8 @@ TRIAGE_TOOLS = {
         kube.list_pods,
         make_schema(
             "list_pods",
-            "Overview: ready replicas per deployment, and each pod's phase, "
-            "restarts, waiting reason and last exit.",
+            "Overview: ready replicas per deployment, ready endpoints per service, "
+            "and each pod's phase, restarts, waiting reason and last exit.",
             {"service": SERVICE},
         ),
     ),
@@ -70,7 +68,6 @@ TRIAGE_TOOLS = {
                     "description": "True for the container before the last restart.",
                 },
             },
-            ("pod",),
         ),
     ),
     "describe_resource": (
@@ -79,7 +76,6 @@ TRIAGE_TOOLS = {
             "describe_resource",
             "Current state and conditions of one resource, without events.",
             {"kind": KIND, "name": NAME},
-            ("kind", "name"),
         ),
     ),
     "get_metrics": (
@@ -96,7 +92,6 @@ TRIAGE_TOOLS = {
             "get_resource_yaml",
             "Configured spec or data of one resource.",
             {"kind": KIND, "name": NAME},
-            ("kind", "name"),
         ),
     ),
     "get_rollout_history": (
@@ -105,7 +100,6 @@ TRIAGE_TOOLS = {
             "get_rollout_history",
             "Recent revisions of a deployment and which fields changed in each.",
             {"deployment": {"type": "string", "description": "Deployment name."}},
-            ("deployment",),
         ),
     ),
 }
@@ -131,7 +125,7 @@ def run_tool(tools: dict, name: str, arguments: str) -> str:
     # Broad on purpose: a tool bug must not crash an investigation.
         except Exception as exc:  # noqa: BLE001
             result = {"error": f"tool failed: {type(exc).__name__}"}
-    text = json.dumps(result, separators=(",", ":"))
+    text = json.dumps({"tool": name, **result}, separators=(",", ":"))
     if len(text) > MAX_RESULT_CHARS:
         text = text[:MAX_RESULT_CHARS] + "[truncated]"
     return text

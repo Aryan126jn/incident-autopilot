@@ -46,6 +46,17 @@ def trace(text: str, style: str) -> None:
     console.print(text, style=style, markup=False, highlight=False)
 
 
+def call_key(name: str, arguments: str) -> tuple:
+    """Identify a call, treating empty arguments and missing ones as the same."""
+    try:
+        values = json.loads(arguments or "{}")
+    except ValueError:
+        return name, arguments
+    if isinstance(values, dict):
+        values = {key: value for key, value in values.items() if value}
+    return name, json.dumps(values, sort_keys=True)
+
+
 def run_agent(
     task: str,
     client: LLMClient,
@@ -63,13 +74,15 @@ def run_agent(
         offered.append(final_tool.schema)
     tokens, providers = 0, []
     seen_tools, repair_used = set(), False
+    done_calls = {}
     trace(f"TASK  {task}", "bold")
 
     def finish(status: str, step: int, answer: str | dict = "") -> AgentResult:
         return AgentResult(status, answer, step, tokens, messages, providers)
 
     for step in range(1, max_steps + 1):
-        if final_tool and step == max_steps - 1:
+        closing = final_tool is not None and step >= max_steps - 1
+        if closing and step == max_steps - 1:
             reminder = (
                 f"The step budget is nearly used up. Call {final_tool.name} now "
                 "with the evidence you have."
@@ -123,8 +136,20 @@ def run_agent(
                     return finish("completed", step, answer)
                 result = json.dumps({"error": "rejected", "problems": problems})
             else:
-                result = run_tool(tools, name, arguments)
-                called.add(name)
+                key = call_key(name, arguments)
+                if closing:
+                    error = f"no investigation steps left; call {final_tool.name} now"
+                    result = json.dumps({"error": error})
+                elif key in done_calls:
+                    error = (
+                        f"already called in step {done_calls[key]}; use that result, "
+                        "then try a different tool or finish"
+                    )
+                    result = json.dumps({"error": error})
+                else:
+                    done_calls[key] = step
+                    result = run_tool(tools, name, arguments)
+                    called.add(name)
             trace(f"  TOOL RESULT {result[:TRACE_CHARS]}", "magenta")
             messages.append(
                 {"role": "tool", "tool_call_id": call.id, "content": result}

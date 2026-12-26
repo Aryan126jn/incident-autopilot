@@ -13,7 +13,7 @@ OWN_TEXT = 300  # longest line written by our own code
 ICONS = {"SEV1": "🔴", "SEV2": "🟠", "SEV3": "🟡", "SEV4": "🔵"}
 
 # Telegram turns such words into links or commands, even without any HTML.
-LINK_LIKE = re.compile(r"://|\w\.\w|[@/][^\W\d]")
+LINK_LIKE = re.compile(r"://|\w\.[^\W\d]{2,}|[@/][^\W\d]")
 TAGS = re.compile(r"</?(?:b|code)>")
 
 

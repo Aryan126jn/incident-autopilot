@@ -13,3 +13,16 @@ with evidence, and applies it only after human approval and a code-enforced poli
 ## Docs
 - [Decisions](docs/adr/) | [Components](docs/components/) | [Learning notes](docs/learn/)
 - [Progress](PROGRESS.md) | [Parking lot](PARKING_LOT.md)
+
+## Try it
+
+| Command | What it does |
+|---|---|
+| `make cluster-up shop-up` | Start the cluster and the demo shop |
+| `make notify` | Diagnose, send the incident to Telegram, fix after approval |
+| `make notify DRY_RUN=1` | Print the message without sending it |
+| `make fix` | The same flow with approval in the terminal |
+| `make test` | All tests, with no cluster, network or LLM |
+
+Add `FROM_FILE=<path>` to `make notify` or `make fix` to replay a saved diagnosis
+without using the LLM.

@@ -27,3 +27,14 @@
 | CPU fix that also handles a raised CPU limit | 15m | Medium |
 | `rollout_restart` and `scale` executors | 20m | Low: no fault needs them |
 | Describe `make fix` and `make test` in the README | 10m | Medium |
+
+## From Phase 5
+
+| Idea | Time | Value |
+|---|---|---|
+| Re-check of ignored incidents: use Alertmanager repeats, update the message text | part of Phase 6 | high |
+| Find out why Groq sometimes answers 400 during tool calls | 15m | medium |
+| Look for private values in LLM evidence before it goes to Telegram | 15m | medium |
+| Reminder shortly before an incident expires | 10m | low |
+| Several approvers instead of one | 20m | low |
+| Keep open incidents across a restart | 30m | low |

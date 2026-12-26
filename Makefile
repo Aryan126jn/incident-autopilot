@@ -6,7 +6,7 @@ TASK ?= Is the payments service healthy? If not, why?
 CLUSTER := autopilot
 K3S_IMAGE := rancher/k3s:v1.37.4-k3s1
 
-.PHONY: check-env setup hello triage fix chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot
+.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -71,6 +71,16 @@ triage:
 # make fix FROM_FILE=.state/diagnoses/03-set_resources.json
 fix:
 	@python -m core.remediate \
+		$(if $(FROM_FILE),--from-file "$(FROM_FILE)") \
+		$(if $(SERVICE),--service "$(SERVICE)") \
+		$(if $(SYMPTOM),--symptom "$(SYMPTOM)") \
+		$(if $(PROVIDER),--provider "$(PROVIDER)")
+
+# The same options as fix, but the approval happens in Telegram.
+# DRY_RUN=1 prints the message and sends nothing.
+notify:
+	@python -m bot.notify \
+		$(if $(DRY_RUN),--dry-run) \
 		$(if $(FROM_FILE),--from-file "$(FROM_FILE)") \
 		$(if $(SERVICE),--service "$(SERVICE)") \
 		$(if $(SYMPTOM),--symptom "$(SYMPTOM)") \

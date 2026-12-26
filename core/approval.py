@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 
 from core.audit import AuditLog
+from core.identity import TelegramUser, is_allowed
 from core.policy import Action
 
 
@@ -66,10 +67,36 @@ def read_answer(prompt: str, seconds: float) -> str | None:
     return sys.stdin.readline().strip()
 
 
+def _issue(
+    action: Action, deadline: datetime, audit: AuditLog, person: str, channel: str
+) -> Approval:
+    """The only code that creates an approval. Both doors below end here."""
+    approval = Approval(
+        approval_id=secrets.token_hex(8),
+        action_hash=action_hash(action),
+        approved_by=person,
+        approved_at=utc_now(),
+        expires_at=deadline,
+    )
+    audit.record(
+        "approval",
+        "human",
+        result="approved",
+        by=person,
+        channel=channel,
+        approval_id=approval.approval_id,
+        expires_at=deadline.isoformat(timespec="seconds"),
+        action=asdict(action),
+        action_hash=action_hash(action),
+    )
+    _issued[approval.approval_id] = approval
+    return approval
+
+
 def approve_in_terminal(
     action: Action, deadline: datetime, audit: AuditLog
 ) -> Approval | None:
-    """Ask for approval of this exact action. The only code that issues one."""
+    """Door 1: a person types yes for this exact action."""
     seconds = (deadline - utc_now()).total_seconds()
     question = f"Approve: {describe_action(action)}? Type yes to confirm: "
     answer = read_answer(question, seconds)
@@ -83,24 +110,22 @@ def approve_in_terminal(
         audit.record("approval", "human", result="rejected", by=person, **details)
         return None
 
-    approval = Approval(
-        approval_id=secrets.token_hex(8),
-        action_hash=action_hash(action),
-        approved_by=person,
-        approved_at=utc_now(),
-        expires_at=deadline,
-    )
-    audit.record(
-        "approval",
-        "human",
-        result="approved",
-        by=person,
-        approval_id=approval.approval_id,
-        expires_at=deadline.isoformat(timespec="seconds"),
-        **details,
-    )
-    _issued[approval.approval_id] = approval
-    return approval
+    return _issue(action, deadline, audit, person, "terminal")
+
+
+def approve_in_telegram(
+    action: Action, deadline: datetime, audit: AuditLog, user: TelegramUser | None
+) -> Approval | None:
+    """Door 2: the one allowed person taps a button for this exact action."""
+    details = {"action": asdict(action), "action_hash": action_hash(action)}
+    if not is_allowed(user):
+        reason = "only the authorised Telegram user can approve"
+        audit.record("blocked", "code", reason=reason, **details)
+        raise ApprovalError(reason)
+    if utc_now() >= deadline:
+        audit.record("approval", "code", result="expired", **details)
+        return None
+    return _issue(action, deadline, audit, f"telegram:{user.user_id}", "telegram")
 
 
 def use_approval(approval: Approval | None, action: Action) -> None:

@@ -6,7 +6,7 @@ TASK ?= Is the payments service healthy? If not, why?
 CLUSTER := autopilot
 K3S_IMAGE := rancher/k3s:v1.37.4-k3s1
 
-.PHONY: check-env setup hello triage chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot
+.PHONY: check-env setup hello triage fix chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -67,13 +67,26 @@ triage:
 		$(if $(SYMPTOM),--symptom "$(SYMPTOM)") \
 		$(if $(PROVIDER),--provider "$(PROVIDER)")
 
+# Optional: the same as triage, or replay a saved diagnosis without the LLM:
+# make fix FROM_FILE=.state/diagnoses/03-set_resources.json
+fix:
+	@python -m core.remediate \
+		$(if $(FROM_FILE),--from-file "$(FROM_FILE)") \
+		$(if $(SERVICE),--service "$(SERVICE)") \
+		$(if $(SYMPTOM),--symptom "$(SYMPTOM)") \
+		$(if $(PROVIDER),--provider "$(PROVIDER)")
+
 chaos:
 	python chaos.py $(ARGS)
 
 undo:
 	python chaos.py --undo
 
-demo test:
+# Needs no cluster and no LLM.
+test:
+	python -m pytest -q
+
+demo:
 	@echo "$@: not built yet"
 
 lint:

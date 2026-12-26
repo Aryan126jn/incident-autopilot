@@ -17,3 +17,13 @@
 | Unit tests for the validator and loop rules | 20 min | The offline checks already exist as a script |
 | Prompt injection test through a pod log | 15 min | Tests ADR 0017 with evidence |
 | Send model reasoning back between steps | 15 min | May reduce repeated calls on Groq |
+
+## Added in Phase 4
+| Idea | Time | Value |
+|---|---|---|
+| Kubernetes RBAC: read-only role for triage, narrow role for writes | 30m | High: the cluster enforces the limits, not only Python |
+| Check the values in a rollback target against the policy bounds | 10m | Medium: closes a gap in the bounds check |
+| Make the write conditional on the Deployment version | 15m | Medium: closes the last one-second gap |
+| CPU fix that also handles a raised CPU limit | 15m | Medium |
+| `rollout_restart` and `scale` executors | 20m | Low: no fault needs them |
+| Describe `make fix` and `make test` in the README | 10m | Medium |

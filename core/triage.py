@@ -4,12 +4,14 @@ import json
 import logging
 import time
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 from rich.table import Table
 from rich.text import Text
 
 from core.agent import AgentResult, FinalTool, console, run_agent, trace
+from core.audit import AuditLog, new_incident_id
 from core.config import load_config
 from core.diagnosis import SUBMIT_SCHEMA, parse_diagnosis, safe_escalation
 from core.llm import LLMClient
@@ -55,6 +57,54 @@ def log_run(result: AgentResult, diagnosis: dict, seconds: float) -> None:
         file.write(json.dumps(entry) + "\n")
 
 
+def audit_tool_call(audit: AuditLog, name: str, arguments: str, result: str) -> None:
+    """Log what was asked, not the output, which can hold private settings."""
+    audit.record(
+        "tool_call" if name in TRIAGE_TOOLS else "blocked",
+        "agent",
+        tool=name,
+        arguments=arguments,
+        failed=result.startswith(f'{{"tool":"{name}","error":'),
+    )
+
+
+def investigate(
+    config: dict, audit: AuditLog, service: str = "", symptom: str = ""
+) -> dict:
+    """Run one triage, print and log it, and return a safe-to-use diagnosis."""
+    audit.record("incident_opened", "code", service=service, symptom=symptom)
+    started = time.monotonic()
+    result = run_agent(
+        build_task(service, symptom),
+        LLMClient(config),
+        config["agent"]["max_steps"],
+        TRIAGE_PROMPT,
+        TRIAGE_TOOLS,
+        FinalTool("submit_diagnosis", SUBMIT_SCHEMA, parse_diagnosis),
+        on_tool_call=partial(audit_tool_call, audit),
+    )
+    seconds = time.monotonic() - started
+
+    completed = result.status == "completed"
+    diagnosis = result.answer if completed else safe_escalation(result.status)
+    audit.record(
+        "diagnosis",
+        "agent" if completed else "code",
+        status=result.status,
+        seconds=round(seconds, 1),
+        diagnosis=diagnosis,
+    )
+    print_summary(diagnosis)
+    log_run(result, diagnosis, seconds)
+    trace(
+        f"RESULT  {result.status} | requests: {result.steps} | "
+        f"tokens: {result.total_tokens} | {seconds:.0f}s | "
+        f"providers: {', '.join(result.providers) or 'none'}",
+        "bold",
+    )
+    return diagnosis
+
+
 def main() -> None:
     config = load_config()
     providers = config["llm"]["providers"]
@@ -71,27 +121,8 @@ def main() -> None:
         providers.sort(key=lambda item: item["name"] != args.provider)
 
     logging.basicConfig(format="%(levelname)s %(message)s")
-    started = time.monotonic()
-    result = run_agent(
-        build_task(args.service, args.symptom),
-        LLMClient(config),
-        config["agent"]["max_steps"],
-        TRIAGE_PROMPT,
-        TRIAGE_TOOLS,
-        FinalTool("submit_diagnosis", SUBMIT_SCHEMA, parse_diagnosis),
-    )
-    seconds = time.monotonic() - started
-
-    completed = result.status == "completed"
-    diagnosis = result.answer if completed else safe_escalation(result.status)
-    print_summary(diagnosis)
-    log_run(result, diagnosis, seconds)
-    trace(
-        f"RESULT  {result.status} | requests: {result.steps} | "
-        f"tokens: {result.total_tokens} | {seconds:.0f}s | "
-        f"providers: {', '.join(result.providers) or 'none'}",
-        "bold",
-    )
+    audit = AuditLog(new_incident_id())
+    investigate(config, audit, args.service, args.symptom)
 
 
 if __name__ == "__main__":

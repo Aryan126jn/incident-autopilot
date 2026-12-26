@@ -64,6 +64,7 @@ def run_agent(
     system_prompt: str = SYSTEM_PROMPT,
     tools: dict = HELLO_TOOLS,
     final_tool: FinalTool | None = None,
+    on_tool_call: Callable | None = None,
 ) -> AgentResult:
     messages = [
         {"role": "system", "content": system_prompt},
@@ -150,6 +151,8 @@ def run_agent(
                     done_calls[key] = step
                     result = run_tool(tools, name, arguments)
                     called.add(name)
+                    if on_tool_call:
+                        on_tool_call(name, arguments, result)
             trace(f"  TOOL RESULT {result[:TRACE_CHARS]}", "magenta")
             messages.append(
                 {"role": "tool", "tool_call_id": call.id, "content": result}

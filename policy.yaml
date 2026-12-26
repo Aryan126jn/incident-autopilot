@@ -1,0 +1,45 @@
+# Safety rules for every change. Enforced by core/policy.py.
+# Anything not listed here is denied. If this file is missing or invalid,
+# nothing can be changed.
+version: 1
+
+cluster_context: k3d-autopilot
+allowed_namespaces: [shop]
+protected_namespaces: [kube-system, kube-public, kube-node-lease, default]
+allowed_kinds: [deployment]
+allowed_actions: [set_resources, rollout_undo]
+
+# Hard limits per container (replicas: per deployment).
+bounds:
+  memory_limit: {min: 64Mi, max: 512Mi}
+  cpu_request: {min: 25m, max: 500m}
+  replicas: {min: 2, max: 4}
+
+# Observed usage plus a margin, rounded up. The margins are generous because
+# metrics-server reports current usage, not the peak.
+sizing:
+  memory_recommended_margin_percent: 50
+  memory_minimum_margin_percent: 20
+  memory_round_to_mi: 16
+  cpu_recommended_margin_percent: 50
+  cpu_minimum_margin_percent: 20
+  cpu_round_to_millis: 5
+  cpu_node_headroom_percent: 5
+
+# Every change needs human approval; there is no setting to turn that off.
+approval:
+  ttl_seconds: 600
+  executable_confidence: [high, medium]
+  recheck_interval_seconds: 300
+
+verifier:
+  timeout_seconds: 180
+  poll_seconds: 5
+  stable_seconds: 30
+
+# Defined by user impact, not by technical cause.
+severity:
+  SEV1: Full outage. No replica of a service can serve users.
+  SEV2: Major degradation. Half or more of the replicas are down.
+  SEV3: Minor degradation. Less than half of the replicas are down.
+  SEV4: No user impact. A risk or warning only.

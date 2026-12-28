@@ -1,0 +1,73 @@
+# Lean monitoring for a small single-node demo cluster.
+# Data lives in an emptyDir: it is lost when the Prometheus pod is replaced.
+server:
+  global:
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    evaluation_interval: 15s
+  retention: 6h
+  persistentVolume:
+    enabled: false
+  resources:
+    requests: {cpu: 50m, memory: 200Mi}
+    limits: {memory: 512Mi}
+
+configmapReload:
+  prometheus:
+    resources:
+      requests: {cpu: 5m, memory: 16Mi}
+      limits: {memory: 64Mi}
+
+# Only three scrape jobs. Every default job we do not need is off.
+scrapeConfigs:
+  kubernetes-api-servers: {enabled: false}
+  kubernetes-nodes: {enabled: false}
+  kubernetes-nodes-cadvisor: {enabled: false}
+  kubernetes-service-endpoints: {enabled: false}
+  kubernetes-service-endpoints-slow: {enabled: false}
+  prometheus-pushgateway: {enabled: false}
+  kubernetes-services: {enabled: false}
+  kubernetes-pods: {enabled: false}
+  kubernetes-pods-slow: {enabled: false}
+
+  # State of Kubernetes objects: pods, Deployments, endpoints.
+  kube-state-metrics:
+    honor_labels: true
+    static_configs:
+      - targets: ["prometheus-kube-state-metrics.monitoring.svc:8080"]
+
+  # Real memory and CPU use of containers, only for the shop namespace.
+  cadvisor:
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      insecure_skip_verify: true  # the kubelet certificate is self-signed
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    kubernetes_sd_configs:
+      - role: node
+    metric_relabel_configs:
+      - source_labels: [__name__, namespace]
+        regex: container_(memory_working_set_bytes|cpu_usage_seconds_total);shop
+        action: keep
+
+alertmanager:
+  persistence:
+    enabled: false
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 96Mi}
+
+kube-state-metrics:
+  collectors: [deployments, endpointslices, pods, services]
+  # Without this label an EndpointSlice cannot be matched to its Service.
+  metricLabelsAllowlist:
+    - endpointslices=[kubernetes.io/service-name]
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+
+prometheus-node-exporter:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false

@@ -5,8 +5,10 @@ TASK ?= Is the payments service healthy? If not, why?
 
 CLUSTER := autopilot
 K3S_IMAGE := rancher/k3s:v1.37.4-k3s1
+PROM_CHART_VERSION := 31.3.3
+PROM_REPO := https://prometheus-community.github.io/helm-charts
 
-.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot
+.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -56,6 +58,17 @@ shop-up:
 
 shop-down:
 	kubectl delete namespace shop --ignore-not-found
+
+monitoring-up:
+	helm upgrade --install prometheus prometheus \
+		--repo $(PROM_REPO) --version $(PROM_CHART_VERSION) \
+		--namespace monitoring --create-namespace \
+		-f monitoring/values.yaml --wait --timeout 5m
+	kubectl -n monitoring get pods
+
+monitoring-down:
+	helm uninstall prometheus --namespace monitoring --ignore-not-found
+	kubectl delete namespace monitoring --ignore-not-found
 
 snapshot:
 	python scripts/snapshot.py

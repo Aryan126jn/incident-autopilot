@@ -38,3 +38,18 @@
 | Reminder shortly before an incident expires | 10m | low |
 | Several approvers instead of one | 20m | low |
 | Keep open incidents across a restart | 30m | low |
+
+## From Phase 6
+
+Done in Phase 6: check rollback target values against the policy bounds.
+
+| Idea | Time | Value |
+|---|---|---|
+| Unit tests for the alert rules (`promtool test rules`) | 20m | high |
+| Size memory from the peak in Prometheus, with metrics-server as fallback | 25m | high |
+| Telegram notice when the hourly triage limit is reached | 10m | medium |
+| Tell the phone when the alert of an escalated incident ends | 15m | medium |
+| Alert when monitoring itself is down (dead man's switch) | 20m | medium |
+| Probe the services with real requests (blackbox exporter) | 30m | medium |
+| Live test: ignored incident comes back, and receiver crash | 30m | medium |
+| Alertmanager inhibition rule (unavailable mutes degraded) | 10m | low |

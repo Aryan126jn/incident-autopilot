@@ -26,3 +26,25 @@ with evidence, and applies it only after human approval and a code-enforced poli
 
 Add `FROM_FILE=<path>` to `make notify` or `make fix` to replay a saved diagnosis
 without using the LLM.
+
+### Automatic alerts (about 10 minutes)
+
+```bash
+make cluster-up shop-up   # the demo cluster and its three services
+make monitoring-up        # Prometheus, Alertmanager and the alert rules
+make receiver             # web server and Telegram bot, leave it running
+```
+
+In a second terminal, send one made-up alert. It starts one real triage:
+
+```bash
+make webhook-test
+```
+
+Then break something for real. The incident reaches Telegram about two minutes later,
+without any other command:
+
+```bash
+make chaos                # one random fault
+make undo                 # restore the service afterwards
+```

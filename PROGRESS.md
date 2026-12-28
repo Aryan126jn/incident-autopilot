@@ -8,8 +8,9 @@
 | 3 Triage agent | Complete | 2.5h | ~2.2h, plus untimed learning |
 | 4 Safety layer | Complete | 3h | ~1.6h including learning |
 | 5 Telegram | Complete | 2.5h | ~1.3h build and docs, learning separate |
+| 6 Alerting | Complete, extras parked | 3h | ~1.5h build and docs, learning separate |
 
-Running total: ~10.3h after Phase 4, ~11.6h after Phase 5, of ~25h (28-30h expected with beginner buffer).
+Running total: ~10.3h after Phase 4, ~11.6h after Phase 5, ~13.1h after Phase 6, of ~25h (28-30h expected with beginner buffer).
 
 Because the manual baseline was skipped, any human-vs-agent comparison is an estimate.
 

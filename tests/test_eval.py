@@ -1,4 +1,6 @@
 """Scoring, resuming, pacing and guaranteed cleanup."""
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
 import eval as runner
@@ -78,6 +80,17 @@ def test_only_scored_runs_are_skipped():
         {"scenario": "x", "repeat": 2, "outcome": "provider_error"},
     ]
     assert runner.plan([SCENARIO], 3, runs) == [(SCENARIO, 2), (SCENARIO, 3)]
+
+
+def test_quota_comes_back_gradually():
+    start = datetime(2026, 12, 28, tzinfo=UTC)
+    runs = [
+        {"time": start.isoformat(), "requests": 30},
+        {"time": (start + timedelta(minutes=1)).isoformat(), "requests": 20},
+    ]
+    for hours, expected in ((0.1, 50), (6, 25), (12, 0), (48, 0)):
+        now = start + timedelta(hours=hours)
+        assert runner.still_used(runs, "requests", now) == expected
 
 
 def test_client_waits_for_the_token_limit(clock, monkeypatch):

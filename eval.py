@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 from collections import deque
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from typing import ClassVar
@@ -46,6 +46,7 @@ COMMITTED = ["eval/scenarios.yaml", "eval.py", "core/scoring.py", "chaos.py"]
 
 TOKENS_PER_MINUTE = 8000
 REQUESTS_PER_DAY = 95
+REFILL_PER_DAY = {"tokens": 200_000, "requests": 100}
 RUN_TOKENS = 16000  # the budget that must be free before a run starts
 RUN_REQUESTS = 8
 CHAT_ATTEMPTS = 3
@@ -351,11 +352,22 @@ def save_run(entry: dict) -> None:
         os.fsync(file.fileno())
 
 
+def still_used(runs: list, key: str, now: datetime) -> int:
+    """Quota that has not come back yet. Groq refills it gradually, not at once."""
+    rate = REFILL_PER_DAY[key] / 86400
+    used, last = 0.0, now
+    for run in runs:  # oldest first
+        moment = datetime.fromisoformat(run["time"])
+        passed = max(0.0, (moment - last).total_seconds())
+        used = max(0.0, used - rate * passed) + run[key]
+        last = moment
+    return round(max(0.0, used - rate * (now - last).total_seconds()))
+
+
 def used_today(runs: list) -> tuple:
-    """Tokens and requests of the last 24 hours, counted by this script only."""
-    start = datetime.now(UTC) - timedelta(hours=24)
-    recent = [run for run in runs if datetime.fromisoformat(run["time"]) >= start]
-    return sum(run["tokens"] for run in recent), sum(run["requests"] for run in recent)
+    """Tokens and requests still in use, counted for this script only."""
+    now = datetime.now(UTC)
+    return still_used(runs, "tokens", now), still_used(runs, "requests", now)
 
 
 def plan(scenarios: list, repeats: int, runs: list) -> list:
@@ -452,7 +464,7 @@ def run_session(args: argparse.Namespace) -> None:
     runs = load_runs()
     tokens, requests = used_today(runs)
     left = len(plan(scenarios, args.repeats, runs))
-    print(f"\n{left} left | last 24h: {tokens} tokens, {requests} requests")
+    print(f"\n{left} left | quota in use: {tokens} tokens, {requests} requests")
 
 
 def show_report(args: argparse.Namespace) -> None:

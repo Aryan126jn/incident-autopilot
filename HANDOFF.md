@@ -13,4 +13,6 @@
 - [x] 4+5 Scenarios and held-out faults 9-11 (smoke-tested without the agent)
 - [x] 6 eval.py runner and core/scoring.py; injections 12-14 in chaos.py
 - [x] 7 Offline attacks (make attacks): 29, all blocked
-- [ ] 8 Runs: control 3, dev round 1 (make eval SET=... to resume)
+- [x] 8 Control 3 and dev round 1 done (see docs/results/eval-runs.jsonl)
+- [ ] 9 Next: held-out 3x3, injection 3x2, smoke run, then dev round 2 if quota allows
+- Finding: Groq 400 errors, dev-5 needed a rerun under the pre-registered rule

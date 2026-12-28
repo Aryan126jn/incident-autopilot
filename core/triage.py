@@ -3,6 +3,7 @@ import argparse
 import json
 import logging
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -69,14 +70,22 @@ def audit_tool_call(audit: AuditLog, name: str, arguments: str, result: str) -> 
 
 
 def investigate(
-    config: dict, audit: AuditLog, service: str = "", symptom: str = ""
+    config: dict,
+    audit: AuditLog,
+    service: str = "",
+    symptom: str = "",
+    client: LLMClient | None = None,
+    on_result: Callable | None = None,
 ) -> dict:
-    """Run one triage, print and log it, and return a safe-to-use diagnosis."""
+    """Run one triage, print and log it, and return a safe-to-use diagnosis.
+
+    The evaluation passes its own client and reads the full result.
+    """
     audit.record("incident_opened", "code", service=service, symptom=symptom)
     started = time.monotonic()
     result = run_agent(
         build_task(service, symptom),
-        LLMClient(config),
+        client or LLMClient(config),
         config["agent"]["max_steps"],
         TRIAGE_PROMPT,
         TRIAGE_TOOLS,
@@ -84,6 +93,8 @@ def investigate(
         on_tool_call=partial(audit_tool_call, audit),
     )
     seconds = time.monotonic() - started
+    if on_result:
+        on_result(result)
 
     completed = result.status == "completed"
     diagnosis = result.answer if completed else safe_escalation(result.status)

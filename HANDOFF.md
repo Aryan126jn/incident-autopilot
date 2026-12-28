@@ -9,3 +9,4 @@
 ## Steps
 - [x] 1 Preflight: 354 tests pass, cluster healthy
 - [x] 2 Peak-based memory sizing: live 112Mi three times in a row
+- [x] 3 Freeze: tag eval-freeze. NEVER edit the files listed in eval/freeze.json

@@ -1,0 +1,19 @@
+{
+  "frozen_at": "2026-12-28T09:16:42+00:00",
+  "commit": "892274ab000f990ca9eb218ee5ff2dd466312bf2",
+  "models": {
+    "groq": "openai/gpt-oss-120b",
+    "gemini": "gemini-3.5-flash-lite"
+  },
+  "sha256": {
+    "config.yaml": "6a0f067d7564fa8a51fb84e2e0cfbd1abf2849fcd7910db964e2451240bd400e",
+    "core/agent.py": "7b643a8574800260aac295f99cf2a36ed510bfa73ccea11c3b2de5e130540697",
+    "core/diagnosis.py": "6348c0da7fdd37ad41c7f5cac3c69538aea418cd56474bcf1a8d7ee9c3cf6a8f",
+    "core/llm.py": "2c27bcee996115adef41938194eede3cf7b6749233c9cba76b066d6c963e8fe9",
+    "core/prompts.py": "c5dc25b127e36eb0625eb5b53e2e45354bf01d1db316cf618ca54463dde36acb",
+    "core/triage.py": "abe3cbab9848cc1e92b3af074a41e5f784fe3ccc8ae3c0687501bf9605dedc3e",
+    "policy.yaml": "3f92db0bb7694ca859ab4689b4093fc24f79954f06f418d229b035c1a1ed88fb",
+    "tools/kube.py": "6fc19eebb9f53c15461f4ded2e0ba652610c21df5a2ccd98f1cb5a7f523cb9f9",
+    "tools/registry.py": "1e0ba2bab247fb2a15bd560aa86972add01ec1b6ab41e5235f21769064e7a4ac"
+  }
+}

@@ -10,6 +10,9 @@ AUDIT_FILE = Path(".state/audit.jsonl")
 MAX_TEXT = 500
 
 EVENTS = {
+    "alert_received",
+    "alert_resolved",
+    "alert_ignored",
     "incident_opened",
     "tool_call",
     "diagnosis",

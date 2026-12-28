@@ -29,7 +29,12 @@ from core.approval import (
 from core.audit import AuditLog
 from core.duration import how_long
 from core.identity import TelegramUser, allowed_id, is_allowed
-from core.recommend import CustomValueError, Recommendation, recommend
+from core.recommend import (
+    CustomValueError,
+    Recommendation,
+    recheck_text,
+    recommend,
+)
 from core.remediate import log_proposal
 from core.verifier import verify
 from tools.kube import ToolError
@@ -42,7 +47,6 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
 MAIN_BUTTONS = {"apply", "custom", "details", "reject"}
 CONFIRM_BUTTONS = {"confirm", "cancel"}
-NO_RECHECK = "Nothing was changed. There is no automatic re-check yet."
 MAX_CONFLICTS = 3
 MAX_STRANGERS = 100
 
@@ -90,6 +94,10 @@ def keyboard(incident_id: str, rows: tuple) -> InlineKeyboardMarkup | None:
             for row in rows
         ]
     )
+
+
+def no_change(item: Pending) -> str:
+    return f"Nothing was changed. {recheck_text(item.policy)}"
 
 
 class IncidentBot:
@@ -223,8 +231,14 @@ class IncidentBot:
 
     async def expire(self, item: Pending) -> None:
         if item.state == "open":
-            footer = f"⌛ Expired: no action taken. {NO_RECHECK}"
+            footer = f"⌛ Expired: no action taken. {no_change(item)}"
             await self.finish(item, "expired", footer, "code")
+
+    async def resolve(self, item: Pending) -> None:
+        """The alert ended before a decision, so old buttons must go."""
+        if item.state == "open":
+            footer = "✅ Resolved by itself: the alert ended. Nothing was changed."
+            await self.finish(item, "resolved by itself", footer, "code")
 
     async def expire_later(self, item: Pending, seconds: float) -> None:
         await asyncio.sleep(seconds)
@@ -234,7 +248,10 @@ class IncidentBot:
         """Before stopping: cancel open incidents, let a running fix finish."""
         for item in list(self.pending.values()):
             if item.state == "open":
-                footer = f"⏹ The bot was stopped. {NO_RECHECK}"
+                footer = (
+                    "⏹ The bot was stopped. Nothing was changed, and no "
+                    "alert is handled until it runs again."
+                )
                 await self.finish(item, "stopped", footer, "code")
             else:
                 print("A fix is running. Waiting for it to finish...")
@@ -301,7 +318,7 @@ class IncidentBot:
             item.state = "closed"
             await self.answer(query)
             person = f"telegram:{user.user_id}"
-            footer = f"❌ Rejected. {NO_RECHECK}"
+            footer = f"❌ Rejected. {no_change(item)}"
             await self.finish(item, "rejected", footer, "human", by=person)
         elif action == "details":
             await self.answer(query)
@@ -427,7 +444,7 @@ class IncidentBot:
         action = item.proposal.action
         approval = approve_in_telegram(action, item.deadline, item.audit, user)
         if approval is None:
-            return "expired", f"⌛ Expired. {NO_RECHECK}"
+            return "expired", f"⌛ Expired. {no_change(item)}"
         approved, since = time.monotonic(), utc_now()
         await self.remove_buttons(item.confirm_id)
         await self.show(item, "⏳ Approved. Applying the change...")

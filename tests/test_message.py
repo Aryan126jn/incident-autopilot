@@ -104,3 +104,10 @@ def test_alert_start_time_is_preferred():
     started = datetime.now(UTC) - timedelta(minutes=7)
     assert how_long("payments", started) == "7 min (since the alert started)"
     assert "oldest failing pod" in how_long("payments")
+
+
+def test_recheck_time_comes_from_the_policy(policy):
+    changed = {**policy["approval"], "recheck_interval_seconds": 420}
+    proposal = recommend(DIAGNOSIS, {**policy, "approval": changed})
+    plain = to_plain(build_message(proposal, "3 min", "Footer."))
+    assert "opens a new incident in 7 to 14 min" in plain

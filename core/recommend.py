@@ -226,6 +226,15 @@ def describe_capacity(deployment: dict, after: dict, policy: dict) -> list:
     ]
 
 
+def recheck_text(policy: dict) -> str:
+    """What really happens next. The time has one source: policy.yaml."""
+    minutes = policy["approval"]["recheck_interval_seconds"] // 60
+    return (
+        "If the alert still fires, the receiver opens a new incident in "
+        f"{minutes} to {2 * minutes} min."
+    )
+
+
 def describe_ignored(deployment: dict, consequence: str, policy: dict) -> tuple:
     ready, desired = ready_count(deployment)
     if ready == 0:
@@ -234,8 +243,7 @@ def describe_ignored(deployment: dict, consequence: str, policy: dict) -> tuple:
         risk = f"Risk: {ready} healthy replica(s) left; losing them is a full outage."
     else:
         risk = "Risk: the problem can come back and affect users."
-    minutes = policy["approval"]["recheck_interval_seconds"] // 60
-    return (consequence, risk, f"No change is made. Check again after {minutes} min.")
+    return (consequence, risk, f"No change is made. {recheck_text(policy)}")
 
 
 # --- Building the recommendation ------------------------------------------
@@ -288,6 +296,20 @@ def plan_resources(deployment: dict, policy: dict, custom: str) -> dict:
     }
 
 
+def check_target(template: dict, target: int, policy: dict) -> None:
+    """An old revision must respect the same bounds as a new value."""
+    for field, (group, resource) in FIELD_GROUPS.items():
+        parse = memory_bytes if field == "memory_limit" else cpu_millis
+        low, high = (policy["bounds"][field][key] for key in ("min", "max"))
+        for item in template["spec"]["containers"]:
+            value = get_value(item, group, resource)
+            if value and not parse(low) <= parse(value) <= parse(high):
+                raise CannotSize(
+                    f"revision {target} has {field.replace('_', ' ')} {value}, "
+                    f"outside the policy bounds {low} to {high}"
+                )
+
+
 def plan_undo(deployment: dict, policy: dict, custom: str) -> dict:
     if custom:
         raise CustomValueError("a rollback has no custom value")
@@ -298,6 +320,7 @@ def plan_undo(deployment: dict, policy: dict, custom: str) -> dict:
         raise CannotSize("there is no earlier revision to roll back to")
     target = max(older)
     after = revisions[target]
+    check_target(after, target, policy)
     # Healthy pods that already run the target revision are kept as they are.
     label = "pod-template-hash"
     keep = sum(

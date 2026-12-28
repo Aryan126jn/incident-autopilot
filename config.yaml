@@ -34,3 +34,5 @@ telegram:
 receiver:
   host: 172.18.0.1
   port: 8088
+  max_body_bytes: 65536
+  max_incidents_per_hour: 6  # protects the free LLM quota

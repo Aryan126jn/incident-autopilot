@@ -10,7 +10,7 @@ PROM_IMAGE := quay.io/prometheus/prometheus:v3.17.0
 AM_IMAGE := quay.io/prometheus/alertmanager:v0.35.1
 PROM_REPO := https://prometheus-community.github.io/helm-charts
 
-.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check
+.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -123,6 +123,15 @@ notify:
 		$(if $(SERVICE),--service "$(SERVICE)") \
 		$(if $(SYMPTOM),--symptom "$(SYMPTOM)") \
 		$(if $(PROVIDER),--provider "$(PROVIDER)")
+
+# Web server and Telegram bot in one process. Without the LLM:
+# make receiver REPLAY=.state/diagnoses/02-rollout_undo.json
+receiver:
+	@REPLAY_DIAGNOSIS="$(REPLAY)" python receiver.py
+
+# Optional: make webhook-test ARGS="--service cart --status resolved"
+webhook-test:
+	@python scripts/webhook_test.py $(ARGS)
 
 chaos:
 	python chaos.py $(ARGS)

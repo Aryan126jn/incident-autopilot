@@ -60,4 +60,4 @@ States: open -> working -> closed, or open -> closed (rejected, expired, stopped
   private values.
 - Without an alert, "how long" is an estimate from the age of the failing pod.
 - One custom value can be typed at a time.
-- There is no automatic re-check of an ignored incident yet.
+- An ignored or rejected incident opens again only while the receiver runs and the alert still fires.

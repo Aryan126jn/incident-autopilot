@@ -80,7 +80,6 @@ def change_lines(proposal: Recommendation) -> list:
         "",
         "<b>If rejected or ignored</b>",
         *bullets(proposal.if_ignored),
-        "• There is no automatic re-check yet, so please check it yourself.",
         "",
         f"<b>Blast radius:</b> {safe(proposal.blast_radius)}",
         f"<b>To go back:</b> {code(proposal.rollback_plan)}",

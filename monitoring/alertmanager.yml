@@ -1,0 +1,25 @@
+# Two values are filled in by monitoring/render.py, so each has one source:
+#   repeat_interval  from policy.yaml (approval.recheck_interval_seconds)
+#   webhook url      from config.yaml (receiver)
+route:
+  receiver: "null"  # anything we do not recognise goes nowhere
+  group_by: [namespace, service]
+  group_wait: 10s
+  group_interval: 30s
+  routes:
+    - receiver: incident-receiver
+      matchers:
+        - namespace="shop"
+        - alertname=~"ShopService.+"
+        - severity=~"critical|warning"
+
+receivers:
+  - name: "null"
+  - name: incident-receiver
+    webhook_configs:
+      - send_resolved: true
+        max_alerts: 20
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager-webhook/token

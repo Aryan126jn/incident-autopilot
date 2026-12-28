@@ -30,6 +30,8 @@ sizing:
 approval:
   ttl_seconds: 600
   executable_confidence: [high, medium]
+  # Also the Alertmanager repeat_interval. Run 'make monitoring-up' after
+  # changing it.
   recheck_interval_seconds: 300
 
 verifier:

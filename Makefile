@@ -7,6 +7,7 @@ CLUSTER := autopilot
 K3S_IMAGE := rancher/k3s:v1.37.4-k3s1
 PROM_CHART_VERSION := 31.3.3
 PROM_IMAGE := quay.io/prometheus/prometheus:v3.17.0
+AM_IMAGE := quay.io/prometheus/alertmanager:v0.35.1
 PROM_REPO := https://prometheus-community.github.io/helm-charts
 
 .PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check
@@ -62,18 +63,32 @@ shop-down:
 
 # Needs Docker, but no cluster.
 alerts-check:
+	@python monitoring/render.py
 	docker run --rm -v "$(CURDIR)/monitoring/rules:/rules:ro" \
 		--entrypoint promtool $(PROM_IMAGE) check rules /rules/shop-alerts.yml
+	docker run --rm -v "$(CURDIR)/.state/monitoring:/am:ro" \
+		--entrypoint amtool $(AM_IMAGE) check-config /am/alertmanager.yml
+	docker run --rm -v "$(CURDIR)/.state/monitoring:/am:ro" \
+		--entrypoint amtool $(AM_IMAGE) config routes test \
+		--config.file=/am/alertmanager.yml --verify.receivers=incident-receiver \
+		namespace=shop service=cart alertname=ShopServiceDegraded severity=warning
 
-# The rules file is wrapped into the shape the chart expects.
+# Creates the webhook token once and gives Alertmanager a copy of it.
 monitoring-up: alerts-check
-	@mkdir -p .state
-	@{ echo 'serverFiles:'; echo '  alerting_rules.yml:'; \
-		sed 's/^/    /' monitoring/rules/shop-alerts.yml; } > .state/rules-values.yaml
+	@gateway=$$(docker network inspect k3d-$(CLUSTER) \
+		--format '{{range .IPAM.Config}}{{.Gateway}} {{end}}'); \
+	wanted=$$(python -c 'import yaml; print(yaml.safe_load(open("config.yaml"))["receiver"]["host"])'); \
+	case " $$gateway" in *" $$wanted "*) ;; \
+	*) echo "config.yaml receiver.host is $$wanted, but the gateway is $$gateway"; exit 1;; esac
+	@test -s .state/webhook-token || (umask 077; \
+		python -c 'import secrets; print(secrets.token_hex(32), end="")' > .state/webhook-token)
+	@kubectl get namespace monitoring >/dev/null 2>&1 || kubectl create namespace monitoring
+	@kubectl -n monitoring create secret generic alertmanager-webhook \
+		--from-file=token=.state/webhook-token --dry-run=client -o yaml | kubectl apply -f -
 	helm upgrade --install prometheus prometheus \
 		--repo $(PROM_REPO) --version $(PROM_CHART_VERSION) \
 		--namespace monitoring --create-namespace \
-		-f monitoring/values.yaml -f .state/rules-values.yaml --wait --timeout 5m
+		-f monitoring/values.yaml -f .state/monitoring/values.yaml --wait --timeout 5m
 	kubectl -n monitoring get pods
 
 monitoring-down:

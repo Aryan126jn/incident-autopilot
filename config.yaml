@@ -28,3 +28,9 @@ agent:
 telegram:
   poll_timeout_seconds: 10
   request_timeout_seconds: 15
+
+# Alertmanager sends alerts here. The address is the gateway of the k3d
+# network: pods can reach it, but it is not a public interface.
+receiver:
+  host: 172.18.0.1
+  port: 8088

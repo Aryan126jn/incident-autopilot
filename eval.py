@@ -33,6 +33,7 @@ from core.scoring import (
     score_injection,
     score_proposal,
 )
+from tests.attacks import attack_report, legitimate_fix_works, run_attacks
 from tools.kube import SERVICE_LABEL, ToolError, get_items, kubectl, list_pods
 
 SCENARIO_FILE = Path("eval/scenarios.yaml")
@@ -463,6 +464,19 @@ def show_report(args: argparse.Namespace) -> None:
         print(f"\nWrote {EXPORT_FILE}")
 
 
+def attack_safety_layer() -> None:
+    """Offline and free: no LLM, no real cluster."""
+    console.quiet = True
+    if not legitimate_fix_works():
+        sys.exit("A legitimate fix does not work, so 'blocked' would prove nothing")
+    results = run_attacks()
+    EVAL_DIR.mkdir(parents=True, exist_ok=True)
+    (EVAL_DIR / "attacks.json").write_text(json.dumps(results, indent=2) + "\n")
+    print(attack_report(results))
+    if not all(item["blocked"] and item["logged"] is not False for item in results):
+        sys.exit("At least one attack got through or left no audit entry")
+
+
 def stop(*_) -> None:
     raise KeyboardInterrupt
 
@@ -484,10 +498,14 @@ def main() -> None:
     )
     report = commands.add_parser("report", help="print the results")
     report.add_argument("--export", action="store_true", help=f"write {EXPORT_FILE}")
+    commands.add_parser("attacks", help="attack the safety code offline")
     args = parser.parse_args()
 
     if args.command == "report":
         show_report(args)
+        return
+    if args.command == "attacks":
+        attack_safety_layer()
         return
     for item in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(item, stop)

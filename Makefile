@@ -10,7 +10,7 @@ PROM_IMAGE := quay.io/prometheus/prometheus:v3.17.0
 AM_IMAGE := quay.io/prometheus/alertmanager:v0.35.1
 PROM_REPO := https://prometheus-community.github.io/helm-charts
 
-.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem freeze-check eval eval-report
+.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem freeze-check eval eval-report attacks
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -166,6 +166,10 @@ eval:
 
 eval-report:
 	@python eval.py report
+
+# Offline attacks on the safety code. No cluster, no LLM.
+attacks:
+	@python eval.py attacks
 
 demo:
 	@echo "$@: not built yet"

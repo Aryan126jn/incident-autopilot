@@ -3,7 +3,7 @@
 An AI agent that investigates Kubernetes incidents with read-only tools, recommends a fix
 with evidence, and applies it only after human approval and a code-enforced policy check.
 
-**Status:** Phase 0 (setup) complete. The agent is not built yet.
+**Status:** works end to end on a demo cluster, from the alert to a verified fix and a postmortem.
 
 ## Quick start
 1. Add these Codespaces secrets: GROQ_KEY, GEMINI_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
@@ -11,7 +11,7 @@ with evidence, and applies it only after human approval and a code-enforced poli
 3. Run `make check-env`
 
 ## Docs
-- [Decisions](docs/adr/) | [Components](docs/components/) | [Learning notes](docs/learn/)
+- [Decisions](docs/adr/) | [Components](docs/components/) | [Results](docs/results/)
 - [Progress](PROGRESS.md) | [Parking lot](PARKING_LOT.md)
 
 ## Try it
@@ -48,6 +48,19 @@ without any other command:
 make chaos                # one random fault
 make undo                 # restore the service afterwards
 ```
+
+## Evaluation
+
+The agent is measured on faults with pre-registered answers. Known faults, held-out faults, a healthy shop and prompt injection are reported separately.
+
+```bash
+make attacks              # 29 offline attacks on the safety code, no LLM
+make eval SET=dev         # needs the cluster and uses LLM quota, resumable
+make eval-report
+make freeze-check         # proves the agent did not change after the freeze
+```
+
+How it works: [docs/components/eval.md](docs/components/eval.md).
 
 ## Postmortems
 

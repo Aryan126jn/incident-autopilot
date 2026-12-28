@@ -16,4 +16,5 @@
 - [x] 8 Control 3 and dev round 1 done (see docs/results/eval-runs.jsonl)
 - [ ] 9 Next: held-out 3x3, injection 3x2, smoke run, then dev round 2 if quota allows
 - Finding: Groq 400 errors, dev-5 needed a rerun under the pre-registered rule
-- Plan: smoke run Mon after 16:45, held-out Tue 10:00, injection Tue ~13:00, dev round 2 Wed (optional). Requests (100/day) are the tight limit
+- Plan: smoke run Mon 16:45, held-out Tue 10:00, injection Tue ~12:00, results, notes, report. Dev round 2 DROPPED
+- [x] ADRs 0047-0053, eval.md, recommend.md and README done. Left: results file, PROGRESS, PARKING_LOT

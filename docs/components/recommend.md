@@ -14,11 +14,13 @@ Turns a diagnosis into a proposal: the exact change, a safe range, side effects,
 ## Sizing
 | Value | Memory limit | CPU request |
 |---|---|---|
-| Recommended | highest current use of a healthy replica + 50%, rounded up to 16Mi | the larger of current use + 50% and the request of a healthy replica |
+| Recommended | highest observed use of a healthy replica + 50%, rounded up to 16Mi | the larger of current use + 50% and the request of a healthy replica |
 | Minimum safe | same use + 20%, never below the memory request | current use + 20%, never below 25m |
 | Maximum | 512Mi (policy) | the lowest of 500m, the CPU limit and a fair share of the free node CPU |
 
-Example: 63Mi in use, +50% is 94.5Mi, rounded up to 96Mi.
+Example: a peak of 68Mi, +50% is 102Mi, rounded up to 112Mi.
+
+Observed memory use is the peak of the last 30 minutes from Prometheus (`memory_peak()`), read through the Kubernetes API. With less than 10 minutes of data, or without Prometheus, it is the current use from metrics-server. The formula shown to the approver names the source. See ADR 0047.
 
 For `rollout_undo` the value is the newest revision before the current one, shown with every setting that would change.
 
@@ -35,7 +37,7 @@ For `rollout_undo` the value is the newest revision before the current one, show
 - `check_custom_value()` accepts `Mi`/`Gi` for memory and `m`/cores for CPU, inside the safe range only. `128` is refused because Kubernetes would read it as bytes.
 
 ## Limits
-- metrics-server gives current use, not the peak, so results vary a little between runs (96Mi and 112Mi were both seen).
+- A memory peak older than 30 minutes is not seen. In the fallback, results can vary a little between runs.
 - The CPU fix changes the request only. If a bad release also raised the limit, the limit stays raised.
 - Kubernetes does not record whether an earlier revision was healthy, and the values in it are not checked against the policy bounds.
 - CPU sizing supports a single-node cluster.

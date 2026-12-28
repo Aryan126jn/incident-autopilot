@@ -10,3 +10,6 @@
 - [x] 1 Preflight: 354 tests pass, cluster healthy
 - [x] 2 Peak-based memory sizing: live 112Mi three times in a row
 - [x] 3 Freeze: tag eval-freeze. NEVER edit the files listed in eval/freeze.json
+- [x] 4+5 Scenarios and held-out faults 9-11 (smoke-tested without the agent)
+- [x] 6 eval.py runner and core/scoring.py; injections 12-14 in chaos.py
+- [ ] 7 Offline attacks (eval.py attacks)

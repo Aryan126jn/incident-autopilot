@@ -23,6 +23,8 @@ EVENTS = {
     "verification",
     "blocked",
     "incident_closed",
+    "postmortem_written",
+    "postmortem_failed",
 }
 ACTORS = {"agent", "human", "code"}
 SECRET_NAME = re.compile(r"secret|token|password|credential|_key|apikey", re.IGNORECASE)

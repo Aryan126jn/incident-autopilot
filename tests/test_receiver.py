@@ -324,6 +324,44 @@ def test_failed_triage_is_reported_on_the_phone(client, world, monkeypatch, even
     assert events("incident_closed")[0]["outcome"] == "error"
 
 
+# --- Postmortems ----------------------------------------------------------
+
+
+def test_postmortem_is_written_and_updated_when_the_alert_ends(client, audit, events):
+    open_incident(client)
+    tap(client, "reject")
+    wait(lambda: events("postmortem_written"))
+    name = events("postmortem_written")[0]["file"]
+    report = audit.path.parent / "postmortems" / name
+    assert "Proposed fix rejected" in report.read_text()
+    assert "Notice received" not in report.read_text()
+
+    post(client, alert(status="resolved"))
+    wait(lambda: len(events("postmortem_written")) == 2)
+    assert "Notice received" in report.read_text()
+
+
+def test_broken_scribe_never_affects_an_incident(
+    client, world, cluster, monkeypatch, events
+):
+    def broken(*_):
+        raise RuntimeError("fake failure")
+
+    monkeypatch.setattr(receiver, "write_postmortem", broken)
+    open_incident(client)
+    tap(client, "apply")
+    wait(lambda: events("postmortem_failed"))
+    assert events("postmortem_failed") == [{"reason": "RuntimeError"}]
+    assert events("incident_closed")[-1]["outcome"] == "resolved"
+    assert len(cluster.writes) == 1
+    assert state(client).active == {}
+
+    # The fake cluster only knows payments, so accept any service here.
+    monkeypatch.setattr(receiver, "get_deployment", lambda _name: {})
+    post(client, alert("cart"))  # the receiver still handles the next alert
+    wait(lambda: ("cart", receiver.SYMPTOMS[DEGRADED]) in world.triaged)
+
+
 # --- Replay mode ----------------------------------------------------------
 
 

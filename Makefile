@@ -10,7 +10,7 @@ PROM_IMAGE := quay.io/prometheus/prometheus:v3.17.0
 AM_IMAGE := quay.io/prometheus/alertmanager:v0.35.1
 PROM_REPO := https://prometheus-community.github.io/helm-charts
 
-.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test
+.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -138,6 +138,16 @@ chaos:
 
 undo:
 	python chaos.py --undo
+
+# make postmortem LATEST=1, or ALL=1, or INCIDENT=<id>
+# Optional: IMPACT_START=2026-12-28T07:15:25+00:00 OUT=docs/postmortems
+postmortem:
+	@python scribe.py \
+		$(if $(INCIDENT),--incident "$(INCIDENT)") \
+		$(if $(LATEST),--latest) \
+		$(if $(ALL),--all) \
+		$(if $(IMPACT_START),--impact-start "$(IMPACT_START)") \
+		$(if $(OUT),--out "$(OUT)")
 
 # Needs no cluster and no LLM.
 test:

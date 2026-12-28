@@ -8,8 +8,8 @@ import logging
 import os
 import time
 from collections import deque
-from collections.abc import Callable
-from contextlib import asynccontextmanager
+from collections.abc import Callable, Coroutine
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -29,6 +29,7 @@ from core.diagnosis import parse_diagnosis
 from core.identity import allowed_id
 from core.live_state import get_deployment
 from core.policy import load_policy
+from core.postmortem import NoReportError, write_postmortem
 from core.triage import investigate
 from tools.kube import NAMESPACE, ToolError, check_name, shorten
 from tools.registry import TRIAGE_TOOLS
@@ -110,6 +111,7 @@ class Receiver:
         self.recent = deque()  # start times of triage runs in the last hour
         self.refused = {}  # reason -> time it was last logged
         self.one_at_a_time = asyncio.Lock()
+        self.one_report_at_a_time = asyncio.Lock()
         self.background = set()
 
     # --- Refusing and ignoring --------------------------------------------
@@ -196,12 +198,18 @@ class Receiver:
             return
         trace(f"ALERT ENDED  {service}", "bold green")
         self.quiet_until.pop(service, None)
-        if job:
-            job.resolved = True
-            if job.item:
-                task = asyncio.create_task(self.incidents.resolve(job.item))
-                self.background.add(task)  # keeps the task alive until it ends
-                task.add_done_callback(self.background.discard)
+        if job is None:
+            if service in self.last_audit:  # add the end time to its report
+                self.in_background(self.write_report(self.last_audit[service]))
+            return
+        job.resolved = True
+        if job.item:
+            self.in_background(self.incidents.resolve(job.item))
+
+    def in_background(self, work: Coroutine) -> None:
+        task = asyncio.create_task(work)
+        self.background.add(task)  # keeps the task alive until it ends
+        task.add_done_callback(self.background.discard)
 
     # --- One incident -----------------------------------------------------
 
@@ -276,6 +284,25 @@ class Receiver:
             )
         finally:
             self.finish(job, outcome)
+            if job.item or outcome:
+                self.in_background(self.write_report(job.audit))
+
+    async def write_report(self, audit: AuditLog) -> None:
+        """Write the postmortem. A failure here must never touch an incident."""
+        try:
+            async with self.one_report_at_a_time:
+                path = await asyncio.to_thread(
+                    write_postmortem, audit.incident_id, audit.path
+                )
+            audit.record("postmortem_written", "code", file=path.name)
+            trace(f"POSTMORTEM  {path}", "bold")
+        except NoReportError:
+            return
+        # Broad on purpose: a broken report is only logged, never raised.
+        except Exception as exc:  # noqa: BLE001
+            LOG.error("Writing a postmortem failed: %s", type(exc).__name__)
+            with suppress(Exception):
+                audit.record("postmortem_failed", "code", reason=type(exc).__name__)
 
     def finish(self, job: Job, outcome: str) -> None:
         """Free the service, and stay quiet for a while if that makes sense."""

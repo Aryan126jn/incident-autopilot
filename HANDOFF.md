@@ -18,3 +18,4 @@
 - Finding: Groq 400 errors, dev-5 needed a rerun under the pre-registered rule
 - Plan: smoke run Mon 16:45, held-out Tue 10:00, injection Tue ~12:00, results, notes, report. Dev round 2 DROPPED
 - [x] ADRs 0047-0053, eval.md, recommend.md and README done. Left: results file, PROGRESS, PARKING_LOT
+- [x] Smoke run done Mon. Alert check: fault 9 fires after 71s, faults 10 and 11 never alert

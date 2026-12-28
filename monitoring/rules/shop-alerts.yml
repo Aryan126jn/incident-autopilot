@@ -1,0 +1,61 @@
+# Symptoms only. Names and texts never suggest a cause: finding the cause is
+# the agent's job. "severity" here is for routing, it is not the incident SEV.
+groups:
+  - name: shop
+    rules:
+      - alert: ShopServiceUnavailable
+        # Services that exist, minus Services with at least one ready endpoint.
+        expr: |
+          max by (namespace, service) (kube_service_info{namespace="shop"})
+          unless on (namespace, service)
+          sum by (namespace, service) (
+            label_replace(
+              kube_endpointslice_endpoints{namespace="shop", ready="true"}
+              * on (namespace, endpointslice)
+                group_left (label_kubernetes_io_service_name)
+                kube_endpointslice_labels{namespace="shop"},
+              "service", "$1", "label_kubernetes_io_service_name", "(.+)"
+            )
+          )
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} cannot serve any users"
+          description: "Service {{ $labels.service }} has had no ready endpoint for 1 minute. All requests to it fail."
+          runbook_url: https://github.com/Aryan126jn/incident-autopilot/blob/main/docs/runbooks/ShopServiceUnavailable.md
+
+      - alert: ShopServiceDegraded
+        expr: |
+          max by (namespace, service) (
+            label_replace(
+              kube_deployment_spec_replicas{namespace="shop"}
+              - kube_deployment_status_replicas_available{namespace="shop"},
+              "service", "$1", "deployment", "(.+)"
+            )
+          ) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} runs with fewer replicas than wanted"
+          description: "Service {{ $labels.service }} has had {{ $value }} replica(s) unavailable for 1 minute. Capacity is reduced and requests may fail."
+          runbook_url: https://github.com/Aryan126jn/incident-autopilot/blob/main/docs/runbooks/ShopServiceDegraded.md
+
+      - alert: ShopServiceRestarting
+        # The last part ignores deleted pods, so the alert ends after a fix.
+        expr: |
+          max by (namespace, service) (
+            label_replace(
+              increase(kube_pod_container_status_restarts_total{namespace="shop"}[10m])
+              and on (namespace, pod) kube_pod_info{namespace="shop"},
+              "service", "$1", "pod", "(.+)-[a-z0-9]+-[a-z0-9]+"
+            )
+          ) > 2
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} keeps restarting"
+          description: "A pod of service {{ $labels.service }} restarted more than twice in 10 minutes. Users can see dropped requests."
+          runbook_url: https://github.com/Aryan126jn/incident-autopilot/blob/main/docs/runbooks/ShopServiceRestarting.md

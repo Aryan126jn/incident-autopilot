@@ -6,9 +6,10 @@ TASK ?= Is the payments service healthy? If not, why?
 CLUSTER := autopilot
 K3S_IMAGE := rancher/k3s:v1.37.4-k3s1
 PROM_CHART_VERSION := 31.3.3
+PROM_IMAGE := quay.io/prometheus/prometheus:v3.17.0
 PROM_REPO := https://prometheus-community.github.io/helm-charts
 
-.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down
+.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -59,11 +60,20 @@ shop-up:
 shop-down:
 	kubectl delete namespace shop --ignore-not-found
 
-monitoring-up:
+# Needs Docker, but no cluster.
+alerts-check:
+	docker run --rm -v "$(CURDIR)/monitoring/rules:/rules:ro" \
+		--entrypoint promtool $(PROM_IMAGE) check rules /rules/shop-alerts.yml
+
+# The rules file is wrapped into the shape the chart expects.
+monitoring-up: alerts-check
+	@mkdir -p .state
+	@{ echo 'serverFiles:'; echo '  alerting_rules.yml:'; \
+		sed 's/^/    /' monitoring/rules/shop-alerts.yml; } > .state/rules-values.yaml
 	helm upgrade --install prometheus prometheus \
 		--repo $(PROM_REPO) --version $(PROM_CHART_VERSION) \
 		--namespace monitoring --create-namespace \
-		-f monitoring/values.yaml --wait --timeout 5m
+		-f monitoring/values.yaml -f .state/rules-values.yaml --wait --timeout 5m
 	kubectl -n monitoring get pods
 
 monitoring-down:

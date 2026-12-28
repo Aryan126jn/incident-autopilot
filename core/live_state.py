@@ -2,6 +2,7 @@
 import json
 import math
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from core.policy import State
 from core.quantities import cpu_millis, memory_bytes
@@ -107,6 +108,44 @@ def healthy_usage(name: str, container: str) -> list:
     return usage
 
 
+def query_prometheus(query: str, source: dict) -> dict:
+    """Run one read-only query through the Kubernetes API: {pod: value}."""
+    path = (
+        f"/api/v1/namespaces/{source['namespace']}/services/"
+        f"http:{source['service']}:{source['port']}/proxy/api/v1/query"
+        f"?query={quote(query, safe='')}"
+    )
+    answer = json.loads(kubectl("get", "--raw", path))
+    if answer["status"] != "success":
+        raise ValueError("Prometheus could not answer the query")
+    return {
+        item["metric"]["pod"]: int(float(item["value"][1]))
+        for item in answer["data"]["result"]
+    }
+
+
+def memory_peak(container: str, pods: list, source: dict) -> int | None:
+    """Highest memory use of these pods in the window, or None if unknown."""
+    series = (
+        f'container_memory_working_set_bytes{{namespace="{NAMESPACE}",'
+        f'container="{container}",pod=~"{"|".join(pods)}"}}'
+        f"[{source['window_minutes']}m]"
+    )
+    try:
+        samples = query_prometheus(
+            f"sum by (pod) (count_over_time({series}))", source
+        )
+        peaks = query_prometheus(f"max by (pod) (max_over_time({series}))", source)
+    except (ToolError, ValueError, KeyError, TypeError, OverflowError):
+        return None  # the caller falls back to current use
+    known = [
+        peaks[pod]
+        for pod in pods
+        if pod in peaks and samples.get(pod, 0) >= source["minimum_samples"]
+    ]
+    return max(known, default=None)
+
+
 def pod_cpu_request(pod: dict) -> int:
     return sum(
         cpu_millis(get_value(item, "requests", "cpu") or "0")
@@ -144,6 +183,14 @@ def size_memory(deployment: dict, policy: dict) -> Sizing:
     rules, bounds = policy["sizing"], policy["bounds"]["memory_limit"]
     usage = healthy_usage(deployment["metadata"]["name"], container["name"])
     used = max(memory for _, memory, _ in usage)
+    basis = "current use of a healthy replica, peak history unavailable"
+    history = rules["memory_peak"]
+    pods = [pod["metadata"]["name"] for _, _, pod in usage]
+    peak = memory_peak(container["name"], pods, history)
+    if peak is not None:
+        used = max(used, peak)
+        minutes = history["window_minutes"]
+        basis = f"observed peak of a healthy replica in the last {minutes} min"
     step = rules["memory_round_to_mi"] * MI
     request = memory_bytes(get_value(container, "requests", "memory") or "0")
 
@@ -163,7 +210,7 @@ def size_memory(deployment: dict, policy: dict) -> Sizing:
         minimum_safe=f"{math.ceil(low / MI)}Mi",
         maximum_safe=f"{high // MI}Mi",
         formula=(
-            f"highest current use of a healthy replica ({used // MI}Mi) "
+            f"{basis} ({used // MI}Mi) "
             f"+ {percent}% margin, rounded up to {step // MI}Mi steps"
         ),
     )

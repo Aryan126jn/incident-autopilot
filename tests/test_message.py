@@ -29,7 +29,7 @@ SECTIONS = [
     "Recommended: 96Mi",
     "80Mi (minimum safe)",
     "512Mi (maximum)",
-    "How: highest current use",
+    "How: current use of a healthy replica",
     "If approved",
     "If rejected or ignored",
     "Blast radius:",

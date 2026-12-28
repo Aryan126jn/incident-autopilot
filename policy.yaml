@@ -15,9 +15,15 @@ bounds:
   cpu_request: {min: 25m, max: 500m}
   replicas: {min: 2, max: 4}
 
-# Observed usage plus a margin, rounded up. The margins are generous because
-# metrics-server reports current usage, not the peak.
+# Observed usage plus a margin, rounded up. Memory uses the peak from
+# Prometheus, or current use from metrics-server when there is no history.
 sizing:
+  memory_peak:
+    namespace: monitoring
+    service: prometheus-server
+    port: 80
+    window_minutes: 30
+    minimum_samples: 40  # 10 minutes at one sample every 15 seconds
   memory_recommended_margin_percent: 50
   memory_minimum_margin_percent: 20
   memory_round_to_mi: 16

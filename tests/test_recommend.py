@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from core import live_state, recommend
-from core.live_state import size_cpu, size_memory, with_margin
+from core.live_state import MI, CannotSize, size_cpu, size_memory, with_margin
 from core.recommend import CustomValueError, check_custom_value, classify
 from tests.fakes import DIAGNOSIS, FIX, UNDO
 
@@ -22,6 +22,75 @@ def test_memory_sizing_uses_healthy_pods_only(cluster, policy):
     sizing = size_memory(cluster.deployment, policy)
     assert (sizing.current, sizing.recommended) == ("48Mi", "96Mi")
     assert (sizing.minimum_safe, sizing.maximum_safe) == ("80Mi", "512Mi")
+
+
+def test_memory_sizing_uses_the_peak(cluster, policy):
+    cluster.peaks = {"pay-old": (120, 90 * MI)}
+    for current in ("60Mi", "64Mi", "75Mi"):  # current use no longer matters
+        cluster.usage["pay-old"] = ("2m", current)
+        sizing = size_memory(cluster.deployment, policy)
+        assert (sizing.recommended, sizing.minimum_safe) == ("144Mi", "112Mi")
+        assert "observed peak" in sizing.formula
+        assert "30 min (90Mi)" in sizing.formula
+
+
+def test_peak_is_read_through_the_api_proxy(cluster, policy):
+    cluster.peaks = {"pay-old": (120, 90 * MI)}
+    size_memory(cluster.deployment, policy)
+    paths = [command[-1] for command in cluster.commands if "--raw" in command]
+    start = "/api/v1/namespaces/monitoring/services/http:prometheus-server:80/proxy/"
+    assert len(paths) == 2
+    assert all(path.startswith(start) for path in paths)
+
+
+def test_peak_of_an_unhealthy_pod_is_ignored(cluster, policy):
+    cluster.peaks = {"pay-old": (120, 64 * MI), "pay-new": (120, 500 * MI)}
+    assert size_memory(cluster.deployment, policy).recommended == "96Mi"
+
+
+def test_current_use_above_the_peak_wins(cluster, policy):
+    cluster.peaks = {"pay-old": (120, 40 * MI)}
+    assert size_memory(cluster.deployment, policy).recommended == "96Mi"
+
+
+def test_short_history_falls_back_to_current_use(cluster, policy):
+    cluster.peaks = {"pay-old": (39, 90 * MI)}
+    sizing = size_memory(cluster.deployment, policy)
+    assert sizing.recommended == "96Mi"
+    assert "peak history unavailable" in sizing.formula
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "",
+        "not json",
+        '{"status": "error"}',
+        '{"status": "success", "data": []}',
+        '{"status": "success", "data": {"result": []}}',
+        (
+            '{"status": "success", "data": {"result": '
+            '[{"metric": {"pod": "pay-old"}, "value": [0, "NaN"]}]}}'
+        ),
+        (
+            '{"status": "success", "data": {"result": '
+            '[{"metric": {"pod": "pay-old"}, "value": [0, "+Inf"]}]}}'
+        ),
+    ],
+)
+def test_bad_prometheus_answers_fall_back(cluster, policy, answer):
+    cluster.raw_answer = answer
+    sizing = size_memory(cluster.deployment, policy)
+    assert sizing.recommended == "96Mi"
+    assert "peak history unavailable" in sizing.formula
+
+
+def test_peak_sizing_respects_the_policy_maximum(cluster, policy):
+    cluster.peaks = {"pay-old": (120, 400 * MI)}
+    assert size_memory(cluster.deployment, policy).recommended == "512Mi"
+    cluster.peaks = {"pay-old": (120, 480 * MI)}
+    with pytest.raises(CannotSize):
+        size_memory(cluster.deployment, policy)
 
 
 def test_cpu_sizing_fits_the_node(cluster, policy):

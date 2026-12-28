@@ -3,6 +3,7 @@ import copy
 import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from urllib.parse import unquote
 
 from core.policy import Action
 from tools.kube import REVISION_KEY, SERVICE_LABEL
@@ -108,6 +109,8 @@ class FakeCluster:
         }
         self.pods = [make_pod("pay-old", old), make_pod("pay-new", new, oom=True)]
         self.usage = {"pay-old": ("2m", "64Mi")}
+        self.peaks = {}  # pod: (samples, bytes); empty means Prometheus is down
+        self.raw_answer = ""  # replaces the whole Prometheus answer
         self.endpoints = 1
         self.commands = []  # every full command
         self.writes = []  # only the ones that would change the cluster
@@ -141,9 +144,22 @@ class FakeCluster:
                 f"{pod} payments {cpu} {memory}"
                 for pod, (cpu, memory) in self.usage.items()
             )
+        if args[:2] == ["get", "--raw"]:
+            return self.raw_answer or self.prometheus(args[2])
         if args[0] == "get":
             return json.dumps(self.get(args))
         return self.write(args)
+
+    def prometheus(self, path: str) -> str:
+        if not self.peaks:
+            raise LookupError("prometheus is unavailable")
+        query = unquote(path.split("?query=")[1])
+        column = 0 if "count_over_time" in query else 1
+        result = [
+            {"metric": {"pod": pod}, "value": [0, str(values[column])]}
+            for pod, values in self.peaks.items()
+        ]
+        return json.dumps({"status": "success", "data": {"result": result}})
 
     def get(self, args: list) -> dict:
         kind = args[1]

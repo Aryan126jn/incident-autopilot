@@ -28,6 +28,13 @@ SHAPE = {
         "replicas": {"min": int, "max": int},
     },
     "sizing": {
+        "memory_peak": {
+            "namespace": str,
+            "service": str,
+            "port": int,
+            "window_minutes": int,
+            "minimum_samples": int,
+        },
         "memory_recommended_margin_percent": int,
         "memory_minimum_margin_percent": int,
         "memory_round_to_mi": int,

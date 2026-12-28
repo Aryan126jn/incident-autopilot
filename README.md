@@ -48,3 +48,15 @@ without any other command:
 make chaos                # one random fault
 make undo                 # restore the service afterwards
 ```
+
+## Postmortems
+
+When an incident closes, a blameless postmortem is written from the audit log by plain code, without an LLM. To write one yourself:
+
+```bash
+make postmortem LATEST=1
+make postmortem INCIDENT=<incident id>
+make postmortem ALL=1
+```
+
+The files are in `.state/postmortems/`. Samples: [fixed](docs/postmortems/inc-20261228-072109-f698.md) and [escalated](docs/postmortems/inc-20261228-071654-ccb4.md). How it works: [docs/components/scribe.md](docs/components/scribe.md).

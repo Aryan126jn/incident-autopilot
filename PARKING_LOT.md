@@ -53,3 +53,12 @@ Done in Phase 6: check rollback target values against the policy bounds.
 | Probe the services with real requests (blackbox exporter) | 30m | medium |
 | Live test: ignored incident comes back, and receiver crash | 30m | medium |
 | Alertmanager inhibition rule (unavailable mutes degraded) | 10m | low |
+
+## From Phase 7
+
+| Idea | Time | Value |
+|---|---|---|
+| Live check of the automatic postmortem, together with the Phase 8 runs | 10m | high |
+| Optional LLM narrative for summary and lessons, with validated output | 20m | medium |
+| Keep notes and owners added by hand when a report is generated again | 20m | medium |
+| Finish waiting reports before the receiver stops | 10m | low |

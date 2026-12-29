@@ -21,4 +21,4 @@ The free quota allows only part of the runs per day, and every run breaks a real
 ## Consequences
 
 - Runs are spread over days without losing results.
-- The quota counter assumes a gradual refill. The response headers show this for requests. For tokens it is an assumption.
+- The quota counter assumes a gradual refill. The response headers show this for requests. For tokens, about 246,000 were used within 24 hours without reaching the 200,000 limit, which fits a gradual refill.

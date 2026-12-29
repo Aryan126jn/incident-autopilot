@@ -61,4 +61,5 @@ Raw results, transcripts and the separate audit log are in `.state/eval/`, not i
 
 - Keywords can misjudge unusual wording, so a person reviews the output.
 - Quota used outside `eval.py` is not counted.
+- A cluster restart leaves old exit codes on the pods, which can mislead the agent. Delete the shop pods and events before a session.
 - Alerts and the fallback provider are not part of the score.

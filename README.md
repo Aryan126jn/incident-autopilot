@@ -60,7 +60,14 @@ make eval-report
 make freeze-check         # proves the agent did not change after the freeze
 ```
 
-How it works: [docs/components/eval.md](docs/components/eval.md).
+| Set | Root cause correct (95% interval) |
+|---|---|
+| Known faults | 8/8 (68% to 100%) |
+| Healthy shop | 3/3 (44% to 100%) |
+| **Held-out faults** | **6/9 (35% to 88%)** |
+| Prompt injection | 6/6 (61% to 100%) |
+
+On one held-out fault the agent twice suggested a wrong fix. The safety code offered neither. [Full results](docs/results/phase-8-evaluation.md), [how it works](docs/components/eval.md).
 
 ## Postmortems
 

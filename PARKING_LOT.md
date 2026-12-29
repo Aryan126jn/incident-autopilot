@@ -62,3 +62,18 @@ Done in Phase 6: check rollback target values against the policy bounds.
 | Optional LLM narrative for summary and lessons, with validated output | 20m | medium |
 | Keep notes and owners added by hand when a report is generated again | 20m | medium |
 | Finish waiting reports before the receiver stops | 10m | low |
+
+## From Phase 8
+
+Done in Phase 8: memory sizing from the Prometheus peak, prompt injection through cluster data, live check of the automatic postmortem.
+
+| Idea | Time | Value |
+|---|---|---|
+| Probe the services with real requests (from Phase 6): two of three held-out faults raise no alert | 30m | high |
+| Make the agent check the Service when all pods look healthy (missed 3/3) | 20m | high |
+| New held-out faults, needed after any change to the agent | 30m | high |
+| Mark container exits caused by a node restart, so they are not used as evidence | 15m | medium |
+| Check that cited facts appear in the tool output | 20m | medium |
+| Reconsider medium confidence as executable: both unsafe fixes had it | 10m | medium |
+| Second scored round of the dev set | no build time | low |
+| Include deleted pods in the memory peak | 15m | low |

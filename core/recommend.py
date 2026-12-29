@@ -20,14 +20,8 @@ from core.live_state import (
 )
 from core.policy import Action
 from core.quantities import cpu_millis, memory_bytes
-from tools.kube import (
-    NAMESPACE,
-    ToolError,
-    flatten,
-    get_items,
-    list_pods,
-    shorten,
-)
+from tools.access import planner_get_items as get_items
+from tools.kube import NAMESPACE, ToolError, flatten, list_pods, shorten
 
 RECENT_MINUTES = 30
 CUSTOM_MEMORY = re.compile(r"[0-9]{1,6}(Mi|Gi)")

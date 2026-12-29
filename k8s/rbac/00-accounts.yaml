@@ -1,0 +1,26 @@
+# Identities for the agent. Kept outside "shop" so pods there cannot use them.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: incident-autopilot
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: reader
+  namespace: incident-autopilot
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: planner
+  namespace: incident-autopilot
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fixer
+  namespace: incident-autopilot
+automountServiceAccountToken: false

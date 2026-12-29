@@ -2,7 +2,8 @@
 from datetime import UTC, datetime
 
 from core.live_state import is_healthy
-from tools.kube import ToolError, get_items
+from tools.access import planner_get_items as get_items
+from tools.kube import ToolError
 
 
 def failing_since(name: str) -> datetime | None:

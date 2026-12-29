@@ -1,0 +1,52 @@
+# Extra reads for sizing and verification: node capacity and Prometheus.
+# This is the only ClusterRole: nodes have no namespace, and free CPU on a
+# node depends on the pods of every namespace. No logs and no Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: autopilot-node-reader
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: autopilot-node-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: autopilot-node-reader
+subjects:
+  - kind: ServiceAccount
+    name: planner
+    namespace: incident-autopilot
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: autopilot-prometheus-reader
+  namespace: monitoring
+rules:
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames: ["http:prometheus-server:80"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: autopilot-prometheus-reader
+  namespace: monitoring
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: autopilot-prometheus-reader
+subjects:
+  - kind: ServiceAccount
+    name: planner
+    namespace: incident-autopilot

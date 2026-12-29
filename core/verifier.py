@@ -14,7 +14,8 @@ from core.live_state import (
     healthy_usage,
 )
 from core.quantities import memory_bytes
-from tools.kube import REVISION_KEY, ToolError, get_items, list_pods
+from tools.access import planner_get_items as get_items
+from tools.kube import REVISION_KEY, ToolError, list_pods
 
 HASH_LABEL = "pod-template-hash"
 

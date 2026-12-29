@@ -6,14 +6,14 @@ from urllib.parse import quote
 
 from core.policy import State
 from core.quantities import cpu_millis, memory_bytes
+from tools.access import planner_get_items as get_items
+from tools.access import planner_kubectl as kubectl
 from tools.kube import (
     NAMESPACE,
     REVISION_KEY,
     SERVICE_LABEL,
     ToolError,
     check_name,
-    get_items,
-    kubectl,
 )
 
 MI = 1024**2

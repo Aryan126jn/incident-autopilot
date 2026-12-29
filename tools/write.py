@@ -12,7 +12,8 @@ from core.live_state import (
     read_state,
 )
 from core.policy import Action, PolicyError, check_action, load_policy
-from tools.kube import ToolError, flatten, kubectl
+from tools.access import fixer_kubectl as kubectl
+from tools.kube import ToolError, flatten
 
 # Where each field lives: (kubectl flag, group in the spec, resource).
 FIELDS = {

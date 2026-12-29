@@ -6,12 +6,21 @@
 An AI agent that investigates Kubernetes incidents with read-only tools, recommends a fix
 with evidence, and applies it only after human approval and a code-enforced policy check.
 
-**Status:** works end to end on a demo cluster, from the alert to a verified fix and a postmortem.
+**Status:** works end to end on a demo cluster, from the alert to a verified fix and a postmortem. Kubernetes itself limits what each part may do.
 
 ## Quick start
 1. Add these Codespaces secrets: GROQ_KEY, GEMINI_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 2. Create a codespace on main and wait for "Setup complete"
-3. Run `make check-env`
+3. Start everything, then break something and watch your phone:
+
+```bash
+make demo                          # about 3 minutes in a fresh codespace
+make demo-break FAULT=2 SERVICE=cart
+make demo-reset                    # repair and clean up
+make demo-down                     # stop
+```
+
+If the LLM is down, `make demo REPLAY=1` uses a recorded answer and says so in the message. [More about the demo](docs/components/demo.md).
 
 ## Docs
 - [Decisions](docs/adr/) | [Components](docs/components/) | [Results](docs/results/)
@@ -51,6 +60,29 @@ without any other command:
 make chaos                # one random fault
 make undo                 # restore the service afterwards
 ```
+
+## Permissions
+
+The LLM never holds a login that can change anything. Kubernetes enforces this, even if the Python checks fail.
+
+| Identity | Read `shop` | Read Secrets | Patch Deployments | Delete | Other namespaces |
+|---|---|---|---|---|---|
+| READER (triage, LLM side) | Yes | No | No | No | No |
+| PLANNER (sizing, verification) | Yes | No | No | No | Pod list, nodes, one Prometheus service |
+| FIXER (approved changes) | Deployments and ReplicaSets only | No | Yes, in `shop` | No | No |
+
+`make rbac-check` prints the full matrix. [How it works](docs/components/rbac.md).
+
+## Tests and checks
+
+```bash
+make test            # offline tests, no cluster and no LLM
+make coverage        # with a gate: 95% for safety code, 80% overall
+make alerts-check    # alert rules against made-up metrics
+make smoke           # needs a running cluster, breaks and repairs two services
+```
+
+CI runs the offline checks on every push. A weekly job builds a new cluster from nothing. [Details](docs/components/ci.md), [Phase 9 results](docs/results/phase-9-hardening.md).
 
 ## Evaluation
 

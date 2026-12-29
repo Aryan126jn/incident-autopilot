@@ -1,0 +1,8 @@
+# Actions are pinned to a commit, so updates arrive as pull requests.
+# Python is left out on purpose: requirements.lock must be rebuilt by 'make lock'.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

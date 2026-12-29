@@ -12,4 +12,4 @@ Keep write functions in `tools/write.py`, outside every tool list the LLM sees. 
 
 ## Consequences
 - The LLM can only ask for a write; the request fails as an unknown tool and is logged.
-- Both paths still use the same administrator credentials until RBAC is added.
+- Both paths used the same administrator credentials until RBAC was added in Phase 9, see [ADR 0054](0054-three-least-privilege-identities.md).

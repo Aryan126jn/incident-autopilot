@@ -10,7 +10,7 @@ PROM_IMAGE := quay.io/prometheus/prometheus:v3.17.0
 AM_IMAGE := quay.io/prometheus/alertmanager:v0.35.1
 PROM_REPO := https://prometheus-community.github.io/helm-charts
 
-.PHONY: coverage rbac-up rbac-down rbac-check rbac-ready rbac-same check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem freeze-check eval eval-report attacks
+.PHONY: lock coverage rbac-up rbac-down rbac-check rbac-ready rbac-same check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem freeze-check eval eval-report attacks
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -183,6 +183,15 @@ postmortem:
 		$(if $(ALL),--all) \
 		$(if $(IMPACT_START),--impact-start "$(IMPACT_START)") \
 		$(if $(OUT),--out "$(OUT)")
+
+# requirements.txt is the list people edit. This writes every exact version and
+# hash to requirements.lock. Existing versions stay unless they must change.
+UV_VERSION := 0.14.0
+lock:
+	@python -m venv .state/lock-venv
+	@.state/lock-venv/bin/pip install -q --disable-pip-version-check uv==$(UV_VERSION)
+	.state/lock-venv/bin/uv pip compile requirements.txt --quiet --generate-hashes \
+		--python-version 3.12 --custom-compile-command "make lock" -o requirements.lock
 
 # Needs no cluster and no LLM.
 test:

@@ -41,6 +41,6 @@ echo "${SUM}  k3d-linux-amd64" | sha256sum -c -
 sudo install -m 0755 k3d-linux-amd64 /usr/local/bin/k3d
 
 echo "==> Python dependencies"
-pip install --no-cache-dir -r "${REPO_ROOT}/requirements.txt"
+pip install --no-cache-dir --require-hashes -r "${REPO_ROOT}/requirements.lock"
 
 echo "==> Setup complete"

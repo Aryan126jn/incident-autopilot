@@ -1,5 +1,7 @@
 # Incident Autopilot
 
+[![CI](https://github.com/Aryan126jn/incident-autopilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Aryan126jn/incident-autopilot/actions/workflows/ci.yml)
+
 An AI agent that investigates Kubernetes incidents with read-only tools, recommends a fix
 with evidence, and applies it only after human approval and a code-enforced policy check.
 

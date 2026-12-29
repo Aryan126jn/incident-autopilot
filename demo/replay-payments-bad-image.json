@@ -1,0 +1,25 @@
+{
+  "affected_replicas": 1,
+  "confidence": "high",
+  "escalation_reason": "",
+  "evidence": [
+    {
+      "fact": "payments deployment shows 1/2 ready replicas",
+      "tool": "list_pods"
+    },
+    {
+      "fact": "payments-7cd84cbd9c-qg5nv pod is Pending with ImagePullBackOff for image docker.io/stefanprodan/podinfo:6.17.99 not found",
+      "tool": "list_pods"
+    },
+    {
+      "fact": "events report ImagePullBackOff and ErrImagePull for the same pod due to image not found",
+      "tool": "get_events"
+    }
+  ],
+  "fault_found": true,
+  "recommended_action_type": "rollout_undo",
+  "root_cause": "The deployment references a non\u2011existent container image tag, causing pods to fail to pull the image.",
+  "root_cause_category": "configuration",
+  "service": "payments",
+  "symptom": "Payments service has only one healthy replica and a pod stuck in ImagePullBackOff."
+}

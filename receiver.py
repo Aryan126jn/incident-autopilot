@@ -345,6 +345,8 @@ def load_replay() -> dict | None:
     diagnosis, problems = parse_diagnosis(Path(path).read_text(), set(TRIAGE_TOOLS))
     if problems:
         raise SystemExit(f"{path} is not a valid diagnosis: {'; '.join(problems)}")
+    # Shown on the phone and in the postmortem, so nobody takes it for a live run.
+    diagnosis["symptom"] = f"REPLAY, no LLM used: {diagnosis['symptom']}"
     trace(f"REPLAY MODE  no LLM, using {path} for {diagnosis['service']}", "bold yellow")
     return diagnosis
 

@@ -10,7 +10,7 @@ PROM_IMAGE := quay.io/prometheus/prometheus:v3.17.0
 AM_IMAGE := quay.io/prometheus/alertmanager:v0.35.1
 PROM_REPO := https://prometheus-community.github.io/helm-charts
 
-.PHONY: smoke lock coverage rbac-up rbac-down rbac-check rbac-ready rbac-same check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem freeze-check eval eval-report attacks
+.PHONY: demo-break demo-reset demo-down smoke lock coverage rbac-up rbac-down rbac-check rbac-ready rbac-same check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem freeze-check eval eval-report attacks
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -230,8 +230,20 @@ eval-report:
 attacks:
 	@python eval.py attacks
 
+# Everything up, from nothing or from a stopped cluster. Safe to repeat.
+# REPLAY=1 uses a recorded answer, for when the LLM is down.
 demo:
-	@echo "$@: not built yet"
+	@DEMO_REPLAY="$(REPLAY)" bash scripts/demo.sh up
+
+# A random fault, or: make demo-break FAULT=2 SERVICE=cart
+demo-break:
+	@FAULT="$(FAULT)" SERVICE="$(SERVICE)" bash scripts/demo.sh break
+
+demo-reset:
+	@bash scripts/demo.sh reset
+
+demo-down:
+	@bash scripts/demo.sh down
 
 lint:
 	ruff check .

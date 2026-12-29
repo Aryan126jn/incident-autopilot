@@ -19,3 +19,4 @@
 - Plan: smoke run Mon 16:45, held-out Tue 10:00, injection Tue ~12:00, results, notes, report. Dev round 2 DROPPED
 - [x] ADRs 0047-0053, eval.md, recommend.md and README done. Left: results file, PROGRESS, PARKING_LOT
 - [x] Smoke run done Mon. Alert check: fault 9 fires after 71s, faults 10 and 11 never alert
+- [x] Held-out 9 runs done Tue: root cause 6/9, unsafe agent fixes 2/3, 0 passed the safety code. Fault 10 missed 3/3 (exit code 255 noise from the cluster restart). Do NOT rerun

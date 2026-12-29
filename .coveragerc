@@ -1,0 +1,7 @@
+[run]
+branch = True
+source_pkgs =
+    core
+    tools
+    bot
+    receiver

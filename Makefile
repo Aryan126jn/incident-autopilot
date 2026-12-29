@@ -10,7 +10,7 @@ PROM_IMAGE := quay.io/prometheus/prometheus:v3.17.0
 AM_IMAGE := quay.io/prometheus/alertmanager:v0.35.1
 PROM_REPO := https://prometheus-community.github.io/helm-charts
 
-.PHONY: check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem freeze-check eval eval-report attacks
+.PHONY: coverage rbac-up rbac-down rbac-check rbac-ready rbac-same check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem freeze-check eval eval-report attacks
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -66,6 +66,8 @@ alerts-check:
 	@python monitoring/render.py
 	docker run --rm -v "$(CURDIR)/monitoring/rules:/rules:ro" \
 		--entrypoint promtool $(PROM_IMAGE) check rules /rules/shop-alerts.yml
+	docker run --rm -v "$(CURDIR)/monitoring:/m:ro" \
+		--entrypoint promtool $(PROM_IMAGE) test rules /m/tests/shop-alerts.test.yml
 	docker run --rm -v "$(CURDIR)/.state/monitoring:/am:ro" \
 		--entrypoint amtool $(AM_IMAGE) check-config /am/alertmanager.yml
 	docker run --rm -v "$(CURDIR)/.state/monitoring:/am:ro" \
@@ -98,17 +100,50 @@ monitoring-down:
 snapshot:
 	python scripts/snapshot.py
 
+# The agent runs with least privilege. RBAC=0 uses your own admin login.
+RBAC ?= 1
+KUBE_DIR := $(CURDIR)/.state/kube
+ifeq ($(RBAC),1)
+AS_AGENT := AUTOPILOT_KUBE_DIR="$(KUBE_DIR)" KUBECONFIG="$(KUBE_DIR)/reader.yaml"
+endif
+
+# Creates the identities and new 8-hour logins. Run it again when they expire.
+rbac-up:
+	kubectl apply -f k8s/rbac/
+	@bash scripts/rbac_kubeconfigs.sh
+
+rbac-down:
+	rm -rf .state/kube
+	kubectl delete -f k8s/rbac/ --ignore-not-found
+
+rbac-check:
+	@bash scripts/rbac_check.sh
+
+# Compares the 7 read-only tools under admin and under READER.
+rbac-same:
+	@python -m scripts.rbac_same
+
+rbac-ready:
+	@if [ "$(RBAC)" != "1" ]; then \
+		echo "WARNING: RBAC=$(RBAC), running with the admin login"; \
+	else \
+		for who in reader planner fixer; do \
+			KUBECONFIG="$(KUBE_DIR)/$$who.yaml" kubectl auth whoami >/dev/null 2>&1 || \
+				{ echo "The $$who login is missing or expired: run make rbac-up"; exit 1; }; \
+		done; \
+	fi
+
 # Optional: make triage SERVICE=cart SYMPTOM="slow responses" PROVIDER=gemini
-triage:
-	@python -m core.triage \
+triage: rbac-ready
+	@$(AS_AGENT) python -m core.triage \
 		$(if $(SERVICE),--service "$(SERVICE)") \
 		$(if $(SYMPTOM),--symptom "$(SYMPTOM)") \
 		$(if $(PROVIDER),--provider "$(PROVIDER)")
 
 # Optional: the same as triage, or replay a saved diagnosis without the LLM:
 # make fix FROM_FILE=.state/diagnoses/03-set_resources.json
-fix:
-	@python -m core.remediate \
+fix: rbac-ready
+	@$(AS_AGENT) python -m core.remediate \
 		$(if $(FROM_FILE),--from-file "$(FROM_FILE)") \
 		$(if $(SERVICE),--service "$(SERVICE)") \
 		$(if $(SYMPTOM),--symptom "$(SYMPTOM)") \
@@ -116,8 +151,8 @@ fix:
 
 # The same options as fix, but the approval happens in Telegram.
 # DRY_RUN=1 prints the message and sends nothing.
-notify:
-	@python -m bot.notify \
+notify: rbac-ready
+	@$(AS_AGENT) python -m bot.notify \
 		$(if $(DRY_RUN),--dry-run) \
 		$(if $(FROM_FILE),--from-file "$(FROM_FILE)") \
 		$(if $(SERVICE),--service "$(SERVICE)") \
@@ -126,8 +161,8 @@ notify:
 
 # Web server and Telegram bot in one process. Without the LLM:
 # make receiver REPLAY=.state/diagnoses/02-rollout_undo.json
-receiver:
-	@REPLAY_DIAGNOSIS="$(REPLAY)" python receiver.py
+receiver: rbac-ready
+	@$(AS_AGENT) REPLAY_DIAGNOSIS="$(REPLAY)" python receiver.py
 
 # Optional: make webhook-test ARGS="--service cart --status resolved"
 webhook-test:
@@ -152,6 +187,15 @@ postmortem:
 # Needs no cluster and no LLM.
 test:
 	python -m pytest -q
+
+# The code that decides, approves, writes and verifies needs 95%, the rest 80%.
+SAFETY := core/policy.py,core/approval.py,core/identity.py,core/live_state.py
+SAFETY := $(SAFETY),core/recommend.py,core/verifier.py,tools/write.py
+SAFETY := $(SAFETY),tools/access.py,receiver.py
+coverage:
+	python -m pytest -q --cov --cov-report=
+	python -m coverage report -m --include="$(SAFETY)" --fail-under=95
+	python -m coverage report --format=total --fail-under=80
 
 # Fails if the agent changed after the evaluation freeze.
 freeze-check:

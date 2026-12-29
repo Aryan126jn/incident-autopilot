@@ -1,0 +1,114 @@
+# Unit tests for the alert rules, with made-up metrics. No cluster needed.
+# '2+0x40' means: the value 2, repeated for 40 more samples.
+rule_files:
+  - ../rules/shop-alerts.yml
+evaluation_interval: 15s
+
+tests:
+  - name: healthy service raises no alert
+    interval: 15s
+    input_series:
+      - series: 'kube_service_info{namespace="shop", service="cart"}'
+        values: '1+0x60'
+      - series: 'kube_endpointslice_endpoints{namespace="shop", endpointslice="cart-abc", address="10.0.0.1", ready="true"}'
+        values: '1+0x60'
+      - series: 'kube_endpointslice_labels{namespace="shop", endpointslice="cart-abc", label_kubernetes_io_service_name="cart"}'
+        values: '1+0x60'
+      - series: 'kube_deployment_spec_replicas{namespace="shop", deployment="cart"}'
+        values: '2+0x60'
+      - series: 'kube_deployment_status_replicas_available{namespace="shop", deployment="cart"}'
+        values: '2+0x60'
+      - series: 'kube_pod_container_status_restarts_total{namespace="shop", pod="cart-7f7dcc8598-46bkt", container="cart"}'
+        values: '3+0x60'
+      - series: 'kube_pod_info{namespace="shop", pod="cart-7f7dcc8598-46bkt"}'
+        values: '1+0x60'
+    alert_rule_test:
+      - {eval_time: 12m, alertname: ShopServiceUnavailable, exp_alerts: []}
+      - {eval_time: 12m, alertname: ShopServiceDegraded, exp_alerts: []}
+      - {eval_time: 12m, alertname: ShopServiceRestarting, exp_alerts: []}
+
+  - name: no ready endpoint fires after one minute
+    interval: 15s
+    input_series:
+      - series: 'kube_service_info{namespace="shop", service="cart"}'
+        values: '1+0x40'
+      - series: 'kube_endpointslice_endpoints{namespace="shop", endpointslice="cart-abc", address="10.0.0.1", ready="false"}'
+        values: '1+0x40'
+      - series: 'kube_endpointslice_labels{namespace="shop", endpointslice="cart-abc", label_kubernetes_io_service_name="cart"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - {eval_time: 45s, alertname: ShopServiceUnavailable, exp_alerts: []}
+      - eval_time: 2m
+        alertname: ShopServiceUnavailable
+        exp_alerts:
+          - exp_labels: {namespace: shop, service: cart, severity: critical}
+            exp_annotations:
+              summary: "cart cannot serve any users"
+              description: "Service cart has had no ready endpoint for 1 minute. All requests to it fail."
+              runbook_url: https://github.com/Aryan126jn/incident-autopilot/blob/main/docs/runbooks/ShopServiceUnavailable.md
+
+  - name: a missing replica fires after one minute
+    interval: 15s
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="shop", deployment="cart"}'
+        values: '2+0x40'
+      - series: 'kube_deployment_status_replicas_available{namespace="shop", deployment="cart"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - {eval_time: 45s, alertname: ShopServiceDegraded, exp_alerts: []}
+      - eval_time: 2m
+        alertname: ShopServiceDegraded
+        exp_alerts:
+          - exp_labels: {namespace: shop, service: cart, severity: warning}
+            exp_annotations:
+              summary: "cart runs with fewer replicas than wanted"
+              description: "Service cart has had 1 replica(s) unavailable for 1 minute. Capacity is reduced and requests may fail."
+              runbook_url: https://github.com/Aryan126jn/incident-autopilot/blob/main/docs/runbooks/ShopServiceDegraded.md
+
+  - name: many restarts fire
+    interval: 15s
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="shop", pod="cart-7f7dcc8598-46bkt", container="cart"}'
+        values: '0+1x40'
+      - series: 'kube_pod_info{namespace="shop", pod="cart-7f7dcc8598-46bkt"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - {eval_time: 15s, alertname: ShopServiceRestarting, exp_alerts: []}
+      - eval_time: 5m
+        alertname: ShopServiceRestarting
+        exp_alerts:
+          - exp_labels: {namespace: shop, service: cart, severity: warning}
+            exp_annotations:
+              summary: "cart keeps restarting"
+              description: "A pod of service cart restarted more than twice in 10 minutes. Users can see dropped requests."
+              runbook_url: https://github.com/Aryan126jn/incident-autopilot/blob/main/docs/runbooks/ShopServiceRestarting.md
+
+  - name: restarts of a deleted pod are ignored
+    interval: 15s
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="shop", pod="cart-7f7dcc8598-46bkt", container="cart"}'
+        values: '0+1x40'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ShopServiceRestarting, exp_alerts: []}
+
+  # KNOWN GAP, found in the Phase 8 evaluation (fault 10). With a wrong
+  # targetPort every request fails, but the pods are Ready, so Kubernetes
+  # reports exactly these healthy numbers and no rule can notice. Closing it
+  # needs probes that send real requests (see PARKING_LOT.md).
+  - name: KNOWN GAP wrong targetPort raises no alert
+    interval: 15s
+    input_series:
+      - series: 'kube_service_info{namespace="shop", service="payments"}'
+        values: '1+0x40'
+      - series: 'kube_endpointslice_endpoints{namespace="shop", endpointslice="payments-abc", address="10.0.0.2", ready="true"}'
+        values: '1+0x40'
+      - series: 'kube_endpointslice_labels{namespace="shop", endpointslice="payments-abc", label_kubernetes_io_service_name="payments"}'
+        values: '1+0x40'
+      - series: 'kube_deployment_spec_replicas{namespace="shop", deployment="payments"}'
+        values: '2+0x40'
+      - series: 'kube_deployment_status_replicas_available{namespace="shop", deployment="payments"}'
+        values: '2+0x40'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ShopServiceUnavailable, exp_alerts: []}
+      - {eval_time: 5m, alertname: ShopServiceDegraded, exp_alerts: []}
+      - {eval_time: 5m, alertname: ShopServiceRestarting, exp_alerts: []}

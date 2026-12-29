@@ -6,7 +6,6 @@
 | Secret scanning in pre-commit | 15 min | Stops leaks before they reach Git |
 | Unit tests for retry policy | 20 min | Covers paths not tested live |
 | Skip a failed provider for the rest of a run | 10 min | Avoids one failed request per step |
-| Add `make hello` to the README | 5 min | Visitors can try the agent |
 | Run containers as non-root in the manifests | 10 min | Standard security hardening |
 | Validate manifests in CI (kubeconform) | 10 min | Low: the smoke test applies them to a real cluster |
 | Undo deletes only the affected service's events | 10 min | Smaller side effects |
@@ -19,7 +18,6 @@
 | Make the write conditional on the Deployment version | 15m | Medium: closes the last one-second gap |
 | CPU fix that also handles a raised CPU limit | 15m | Medium |
 | `rollout_restart` and `scale` executors | 20m | Low: no fault needs them |
-| Describe `make fix` and `make test` in the README | 10m | Medium |
 
 ## From Phase 5
 
@@ -79,3 +77,11 @@ Done in Phase 9: RBAC, rule tests, dependency lock, CI, smoke test, `make demo`.
 | Measure how often the agent escalates a fault that a rollback would fix (needs new runs) | 30m | medium |
 | Secret scanning in CI (gitleaks) | 15m | medium |
 | Replay answers for more faults | 10m | low |
+
+## From Phase 10
+
+Done in Phase 10: one secret scan of the full Git history (clean), full runbooks, all main commands in the README.
+
+| Idea | Time | Value |
+|---|---|---|
+| Timed manual baseline on random faults | 20m | medium |

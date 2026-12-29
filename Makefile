@@ -10,7 +10,7 @@ PROM_IMAGE := quay.io/prometheus/prometheus:v3.17.0
 AM_IMAGE := quay.io/prometheus/alertmanager:v0.35.1
 PROM_REPO := https://prometheus-community.github.io/helm-charts
 
-.PHONY: lock coverage rbac-up rbac-down rbac-check rbac-ready rbac-same check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem freeze-check eval eval-report attacks
+.PHONY: smoke lock coverage rbac-up rbac-down rbac-check rbac-ready rbac-same check-env setup hello triage fix notify chaos undo demo test lint clean cluster-up cluster-down shop-up shop-down snapshot monitoring-up monitoring-down alerts-check receiver webhook-test postmortem freeze-check eval eval-report attacks
 check-env:
 	@missing=0; \
 	for v in $(REQUIRED_ENV); do \
@@ -205,6 +205,12 @@ coverage:
 	python -m pytest -q --cov --cov-report=
 	python -m coverage report -m --include="$(SAFETY)" --fail-under=95
 	python -m coverage report --format=total --fail-under=80
+
+# Needs a running cluster, 'make shop-up' and 'make rbac-up'. Breaks and repairs
+# two services. Only the fault injector uses the admin login.
+smoke: rbac-ready
+	@ADMIN_KUBECONFIG="$${KUBECONFIG:-$$HOME/.kube/config}" $(AS_AGENT) \
+		python -m pytest -q -m cluster
 
 # Fails if the agent changed after the evaluation freeze.
 freeze-check:

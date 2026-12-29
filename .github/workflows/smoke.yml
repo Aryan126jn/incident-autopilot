@@ -1,0 +1,85 @@
+# Builds a real cluster from nothing and checks that the setup still works.
+# Not covered on purpose: Prometheus, metrics-server, the LLM and Telegram.
+# GitHub pauses scheduled workflows after 60 days without repository activity.
+name: Smoke
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"  # Mondays, 04:17 UTC
+  workflow_dispatch:
+  # Files that only a real cluster can check.
+  push:
+    branches: [main]
+    paths:
+      - "k8s/**"
+      - "chaos.py"
+      - "scripts/rbac_*"
+      - "tests/test_smoke.py"
+      - ".github/workflows/smoke.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KIND_VERSION: v0.33.0
+  NODE_IMAGE: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install locked dependencies
+        run: pip install --require-hashes -r requirements.lock
+      - name: Install kubectl and kind, checked by checksum
+        run: |
+          cd "$RUNNER_TEMP"
+          version=$(sed -n 's/^KUBECTL_VERSION="\(.*\)"$/\1/p' "$GITHUB_WORKSPACE/.devcontainer/setup.sh")
+          url="https://dl.k8s.io/release/${version}/bin/linux/amd64/kubectl"
+          curl -fsSLO "$url"
+          echo "$(curl -fsSL "${url}.sha256")  kubectl" | sha256sum -c -
+          url="https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64"
+          curl -fsSLO "$url"
+          curl -fsSLO "${url}.sha256sum"
+          sha256sum -c kind-linux-amd64.sha256sum
+          sudo install -m 0755 kubectl /usr/local/bin/kubectl
+          sudo install -m 0755 kind-linux-amd64 /usr/local/bin/kind
+      - name: Create the cluster
+        run: kind create cluster --name autopilot --image "$NODE_IMAGE" --wait 120s
+      - name: Start the shop
+        run: make shop-up
+      - name: Create the identities
+        run: |
+          kubectl create namespace monitoring  # one role lives there
+          make rbac-up
+      - name: Allow and deny matrix
+        run: make rbac-check
+      - name: Same tool answers as admin
+        run: make rbac-same
+      - name: Smoke tests
+        run: make smoke
+      - name: Collect logs
+        if: failure()
+        run: |
+          mkdir -p smoke-logs
+          kubectl get pods --all-namespaces -o wide > smoke-logs/pods.txt || true
+          kubectl -n shop get events > smoke-logs/events.txt || true
+          kind export logs smoke-logs/kind --name autopilot || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: smoke-logs
+          path: smoke-logs
+          retention-days: 7

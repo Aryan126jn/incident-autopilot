@@ -12,7 +12,7 @@
 | 7 Scribe | Complete, LLM narrative parked | 1h | ~0.8h build and docs, learning separate |
 | 8 Evaluation | Complete, second dev round and evidence check parked | 1.9h | ~1.3h build and docs, ~1.1h unattended runs, learning separate |
 | 9 Hardening and testing | Complete, medium-confidence rule and secret scan parked | 3h | ~1.8h build and docs, learning separate |
-| 10 Launch and portfolio | In progress: docs done, media and career material left | 3h | |
+| 10 Launch and portfolio | Launched as v1.0.0, interview prep left | 3h | |
 
 Running total: ~10.3h after Phase 4, ~11.6h after Phase 5, ~13.1h after Phase 6, ~13.9h after Phase 7, ~15.2h after Phase 8, ~17.0h after Phase 9, of ~25h (28-30h expected with beginner buffer).
 

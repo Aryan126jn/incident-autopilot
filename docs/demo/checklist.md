@@ -12,6 +12,7 @@
 - [ ] No other codespace runs a receiver, because they cannot share the bot
 - [ ] `make demo` ends with READY. It also creates new 8-hour logins
 - [ ] LLM quota is available
+- [ ] Keep the codespace awake in a second terminal: `while true; do date; sleep 60; done`. It stops after 30 idle minutes by default
 - [ ] Phone charged, Telegram open, other notifications muted
 
 ## 10 minutes before

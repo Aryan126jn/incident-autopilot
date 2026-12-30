@@ -9,7 +9,17 @@ Incident Autopilot investigates Kubernetes incidents with an AI agent that uses 
 
 **Measured:** correct root cause on 8/8 known faults and **6/9 on faults it had never seen**. It suggested a wrong fix in two runs, and the safety code offered neither. [Results in one page](docs/results/README.md)
 
-<!-- media -->
+<p align="center">
+  <img src="docs/images/demo.gif" width="460" alt="A memory fault is diagnosed, a value without a unit is refused, and the confirmed fix is verified">
+</p>
+<p align="center"><em>A real run, sped up, with the waiting cut out.</em><br><a href="https://github.com/Aryan126jn/incident-autopilot/releases/download/v1.0.0/incident-autopilot-demo.mp4">Download the 2-minute video</a></p>
+
+<details>
+<summary>Read the full proposal</summary>
+
+![Telegram proposal with root cause, evidence, proposed change, side effects and buttons](docs/images/proposal.png)
+
+</details>
 
 ## How it works
 

@@ -85,3 +85,4 @@ Done in Phase 10: one secret scan of the full Git history (clean), full runbooks
 | Idea | Time | Value |
 |---|---|---|
 | Timed manual baseline on random faults | 20m | medium |
+| Add the GitHub CLI to the devcontainer, so a script can publish releases | 10m | low |
